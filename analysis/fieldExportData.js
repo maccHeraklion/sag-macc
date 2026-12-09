@@ -119,6 +119,14 @@ function monthWindows(startIso, endIso) {
   while (a < end && out.length < 60) { const b = Math.min(a + STEP, end); out.push([new Date(a).toISOString(), new Date(b).toISOString()]); a = b; }
   return out;
 }
+// T-EXPORT-BUDGET-02 (9/12/2026): πλήθος από απάντηση query=count. Το SDK v11 επιστρέφει [{ id: "none", value: N }] αντί για N·
+// το Number(λίστα) έδινε NaN και το `|| 0` το έκανε 0, άρα ο φρουρός δεν σταματούσε ποτέ τίποτα. NaN = άγνωστο, ΠΟΤΕ 0.
+function countOf(r) {
+  if (typeof r === "number") return Number.isFinite(r) ? r : NaN;
+  if (typeof r === "string" && r.trim() !== "") { const v = Number(r); return Number.isFinite(v) ? v : NaN; }
+  if (Array.isArray(r) && r.length === 1 && r[0] && r[0].id === "none") { const v = Number(r[0].value); return Number.isFinite(v) ? v : NaN; }
+  return NaN;
+}
 // Αμιγής απόφαση: logs = προηγούμενες εγγραφές export_log ({time, metadata}), key = hash αιτήματος, estimate = εκτίμηση αναγνώσεων.
 function exportBudgetDecision(logs, nowMs, key, fieldId, estimate) {
   let used = 0, dupMin = null;
@@ -600,9 +608,9 @@ const TEXT = {
     budget: (f, est, used) => `Η εξαγωγή για τον αγρό «${f}» θα διάβαζε ~${Math.round(est / 1000).toLocaleString("el-GR")} χιλ. εγγραφές· το όριο ανά αγρό είναι ${(FIELD_DAILY_READS / 1e6).toLocaleString("el-GR")} εκατ. το 24ωρο (ήδη ${Math.round(used / 1000).toLocaleString("el-GR")} χιλ.). Επιλέξτε μικρότερο διάστημα ή δοκιμάστε αργότερα.`,
     noData: (f) => `Δεν υπάρχουν μετρήσεις για τον αγρό «${f}» στο επιλεγμένο διάστημα.`,
     allFailed: (f, s) => `Αποτυχία ανάγνωσης των αισθητήρων του αγρού «${f}»: ${s}. Δοκιμάστε ξανά.`,
-    ok: (f, n) => `Η εξαγωγή για τον αγρό «${f}» στάλθηκε με email (${n} αρχείο${n > 1 ? "α" : ""}).`,
+    ok: (f, n) => `Η εξαγωγή για τον αγρό «${f}» στάλθηκε με email (${n} ${n > 1 ? "αρχεία" : "αρχείο"}).`,
     partial: (f, n, s) =>
-      `Η εξαγωγή για τον αγρό «${f}» στάλθηκε (${n} αρχείο${n > 1 ? "α" : ""}), ΑΛΛΑ είναι ελλιπής - δεν διαβάστηκαν: ${s}.`,
+      `Η εξαγωγή για τον αγρό «${f}» στάλθηκε (${n} ${n > 1 ? "αρχεία" : "αρχείο"}), ΑΛΛΑ είναι ελλιπής - δεν διαβάστηκαν: ${s}.`,
     failed: (m) => `Η εξαγωγή απέτυχε: ${m}`,
     // T-EXPORT-DISEASE-01
     diseaseRisk: "Ασθένειες - Ημερήσιος κίνδυνος",
@@ -1245,7 +1253,11 @@ async function init(context, scope) {
       for (const sensor of sensors) {
         const counts = await Promise.all(monthWindows(startDate, endDate).map(([a, b]) =>
           resources.devices.getDeviceData(sensor.id, { query: "count", start_date: a, end_date: b })));
-        for (const n of counts) est += Number(n) || 0;
+        for (const n of counts) {   // T-EXPORT-BUDGET-02
+          const c = countOf(n);
+          if (!Number.isFinite(c)) throw new Error("μη αριθμητική απάντηση count για " + sensor.id + ": " + String(JSON.stringify(n)).slice(0, 80));
+          est += c;
+        }
       }
       readEstimate = est;
     } catch (err) {
