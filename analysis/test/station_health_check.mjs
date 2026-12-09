@@ -30,6 +30,10 @@ function fleet() {
     station("ΝΥΧΤΑ", { has: (h) => { const x = localHour(h); return x >= 8 && x < 18; }, last: Date.parse("2026-11-28T06:40:00Z") }),
     station("ΣΙΩΠΗ", { has: (h) => h < START, last: START - H }),
     station("ΣΙΩΠΗ5", { has: (h) => h < END - 5 * H }),
+    // T-HEALTH-03: αδύνατη μπαταρία — στέλνει 10:00–16:59 ώρα Ελλάδας, στις 09:30 δεν έχει ξυπνήσει ακόμη → H1, ΟΧΙ H2
+    station("ΞΥΠΝΑ_ΑΡΓΑ", { has: (h) => { const x = localHour(h); return x >= 10 && x < 17; } }),
+    // T-HEALTH-03: σιωπηλός από το απόγευμα (τελευταία 15:00) — η σιωπή περιλαμβάνει και 16:00 (μέρα) → H2 μένει
+    station("ΣΙΩΠΗ_ΑΠΟΓΕΥΜΑ", { has: (h) => h < END - 17 * H }),
     station("ΚΕΝΑ", { has: (h) => { const x = localHour(h); return !(x >= 11 && x < 15); } }),
     station("ΠΙΕΣΗ", { pressure: () => 510 }),
     station("ΒΗΜΑ", { pressure: (h) => (h >= END - 6 * H ? 953 : 976) }),
@@ -79,12 +83,13 @@ function fakeR(F, prev) {
     },
   };
 }
-const EXPECT = { "ΥΓΙΗΣ": [], "ΝΥΧΤΑ": ["H1"], "ΣΙΩΠΗ": ["H2"], "ΣΙΩΠΗ5": ["H2", "H1"], "ΚΕΝΑ": ["H1b"], "ΠΙΕΣΗ": ["H3"], "ΒΗΜΑ": ["H3s"], "ΣΦΑΛΜΑ": ["H4"], "ΧΩΡΙΣ_ΩΡΙΑΙΑ": ["H6"], "ΒΡΟΧΟΜΕΤΡΟ": ["H10"], "ΜΑΚΡΙΑ": [], "KBDI": ["H7k"], "ΠΑΛΙΟΣ_ΠΕΛΑΤΗΣ": ["H1"] };
+const EXPECT = { "ΥΓΙΗΣ": [], "ΝΥΧΤΑ": ["H1"], "ΣΙΩΠΗ": ["H2"], "ΣΙΩΠΗ5": ["H2", "H1"], "ΚΕΝΑ": ["H1b"], "ΠΙΕΣΗ": ["H3"], "ΒΗΜΑ": ["H3s"], "ΣΦΑΛΜΑ": ["H4"], "ΧΩΡΙΣ_ΩΡΙΑΙΑ": ["H6"], "ΒΡΟΧΟΜΕΤΡΟ": ["H10"], "ΜΑΚΡΙΑ": [], "KBDI": ["H7k"], "ΠΑΛΙΟΣ_ΠΕΛΑΤΗΣ": ["H1"], "ΞΥΠΝΑ_ΑΡΓΑ": ["H1"], "ΣΙΩΠΗ_ΑΠΟΓΕΥΜΑ": ["H2", "H1"] };
 
 async function check(src) {
   const f = []; const ok = (c, m) => { if (!c) f.push(m); };
   let K; try { K = load(src); } catch (e) { return ["φόρτωση: " + e.message]; }
-  const prev = { "ΝΥΧΤΑ": { metadata: { checks: [{ id: "H1", since: "2026-11-20T07:30:00.000Z" }] } } };
+  const prev = { "ΝΥΧΤΑ": { metadata: { checks: [{ id: "H1", since: "2026-11-20T07:30:00.000Z" }] } },
+    "ΣΦΑΛΜΑ": { metadata: { checks: [{ id: "H4", since: "2026-11-27T07:30:00.000Z" }] } } };   // T-HEALTH-03: 8 ημέρες = γνωστό · 1 ημέρα = νέο
   const R = fakeR(fleet(), prev);
   try { await K.run(R, NOW, () => {}); } catch (e) { return ["τρέξιμο: " + e.message]; }
   const got = Object.fromEntries(R.sent.map((x) => [x.id, x]));
@@ -105,7 +110,13 @@ async function check(src) {
   const h10 = got["ΒΡΟΧΟΜΕΤΡΟ"] && got["ΒΡΟΧΟΜΕΤΡΟ"].metadata.checks.find((c) => c.id === "H10");
   ok(h10 && h10.ev.mm === 15 && h10.ev.km < 2, "Σ6 H10 με γείτονα < 2 km και 15 mm (" + JSON.stringify(h10 && h10.ev) + ")");
   ok(R.sent.every((x) => x.variable === "station_health" && x.metadata.shadow === true), "Σ7 μόνο station_health, σκιώδες");
-  ok(R.sent.length === 13, "Σ8 μία εγγραφή ανά σταθμό σε λειτουργία (" + R.sent.length + ")");
+  ok(R.sent.length === 15, "Σ8 μία εγγραφή ανά σταθμό σε λειτουργία (" + R.sent.length + ")");
+  // T-HEALTH-03
+  ok(got["ΞΥΠΝΑ_ΑΡΓΑ"] && got["ΞΥΠΝΑ_ΑΡΓΑ"].value === "warning", "Σ12 σταθμός που ξυπνά αργά = προειδοποίηση, όχι βλάβη");
+  ok(got["ΣΙΩΠΗ_ΑΠΟΓΕΥΜΑ"] && got["ΣΙΩΠΗ_ΑΠΟΓΕΥΜΑ"].value === "fault" && got["ΣΙΩΠΗ5"] && got["ΣΙΩΠΗ5"].value === "fault", "Σ13 σιωπή που δεν είναι μόνο νύχτα = βλάβη");
+  ok(got["ΝΥΧΤΑ"] && got["ΝΥΧΤΑ"].metadata.card_status === "ok" && JSON.stringify(got["ΝΥΧΤΑ"].metadata.known) === '["H1"]' && got["ΝΥΧΤΑ"].value === "warning", "Σ14 εύρημα 8 ημερών = γνωστό θέμα, η κάρτα δεν το δείχνει ως νέο");
+  ok(got["ΣΦΑΛΜΑ"] && got["ΣΦΑΛΜΑ"].metadata.card_status === "fault" && got["ΣΦΑΛΜΑ"].metadata.known.length === 0, "Σ15 εύρημα 1 ημέρας = νέο");
+  ok(got["ΥΓΙΗΣ"] && got["ΥΓΙΗΣ"].metadata.card_status === "ok", "Σ16 υγιής card_status ok");
   ok(!got["ΑΠΟΘΗΚΗ"] && !got["ΧΩΡΙΣ_ΑΓΡΟ"] && got["ΠΑΛΙΟΣ_ΠΕΛΑΤΗΣ"], "Σ8β αποθήκη / αποσυρμένος χωρίς αγρό εκτός· ενεργός χωρίς αγρό ελέγχεται");
   ok(K.parseCoords([{ key: "coordinates", value: "39.10001234567890, 23.10009876543210" }]).lon > 23.1, "Σ9 μορφή «πλάτος, μήκος» του αγρού (επινοημένες τιμές)");
   ok(K.parseCoords([{ key: "coordinates", value: "0,0" }]) === null && K.parseCoords([]) === null, "Σ10 άκυρες συντεταγμένες = καμία");
@@ -118,7 +129,12 @@ if (base.length) { console.log("ΑΠΟΤΥΧΙΑ " + base.length + ":\n  " + bas
 console.log("station_health_check: όλα ΟΚ");
 const MUT = [
   ["H1 χωρίς νυχτερινό κριτήριο", "if (night / missing.length >= 0.7)", "if (false)"],
-  ["H2 όριο 30 ωρών", "lastH < end - 3 * H", "lastH < end - 30 * H"],
+  ["H2 όριο 30 ωρών", "if ((lastH == null || lastH < end - 3 * H) && !nightOnly) {", "if ((lastH == null || lastH < end - 30 * H) && !nightOnly) {"],
+  ["H2 χωρίς νυχτερινή εξαίρεση", "if ((lastH == null || lastH < end - 3 * H) && !nightOnly) {", "if (lastH == null || lastH < end - 3 * H) {"],
+  ["εξαίρεση και χωρίς βραδινή τελευταία", "nightOnly = lh >= EVENING_FROM;", "nightOnly = true;"],
+  ["εξαίρεση χωρίς έλεγχο ωρών", "if (!(x >= NIGHT_FROM || x < WAKE_BY)) nightOnly = false;", ""],
+  ["γνωστό από 0 ημέρες", "const KNOWN_DAYS = 3;", "const KNOWN_DAYS = 0;"],
+  ["κάρτα από όλα τα ευρήματα", "card_status: worst(checks.filter((c) => !c.chronic))", "card_status: worst(checks)"],
   ["H3 χωρίς όρια", "const bad = pv.filter(([, v]) => v < P_MIN || v > P_MAX);", "const bad = [];"],
   ["H3 χωρίς βήμα", "Math.abs(pv[i][1] - pv[i - 1][1]) > P_STEP", "false"],
   ["H4 χωρίς πίεση", '    if (pres.size === 0) lost.push("πίεση");', ""],

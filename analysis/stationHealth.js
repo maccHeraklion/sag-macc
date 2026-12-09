@@ -20,7 +20,9 @@
  */
 // Runtime node-rt2025: χωρίς βιβλιοθήκες — REST API του TagoIO με fetch και το διακριτικό της ανάλυσης (T_ANALYSIS_TOKEN)·
 // δικαιώματα από πολιτική Access Management (ανάγνωση σταθμών/αγρών, εγγραφή station_health μόνο στους σταθμούς).
-const HEALTH_VERSION = "stationHealth v1 · 2026-11-28";
+const HEALTH_VERSION = "stationHealth v1.1 · 2026-12-09";   // T-HEALTH-03: νυχτερινή σιωπή ≠ σιωπηλός σταθμός · γνωστά θέματα
+const KNOWN_DAYS = 3;                // T-HEALTH-03: εύρημα που κρατά ≥ 3 ημέρες = «γνωστό θέμα» (όχι νέα βλάβη στην κάρτα)
+const EVENING_FROM = 15, NIGHT_FROM = 17, WAKE_BY = 10;   // ώρες Ελλάδας: τελευταία μέτρηση απόγευμα, σιωπή μόνο νύχτα/πρωί
 const SHADOW = true;
 const TZ = "Europe/Athens";
 const H = 3600000;
@@ -88,8 +90,15 @@ async function inspect(read, dev, nowMs) {
 
   const C = [];
   const tH = temp.size;
-  // H2 σιωπηλός: καμία θερμοκρασία στις 3 τελευταίες πλήρεις ώρες
-  if (lastH == null || lastH < end - 3 * H) {
+  // H2 σιωπηλός: καμία θερμοκρασία στις 3 τελευταίες πλήρεις ώρες — εκτός αν είναι η νυχτερινή σιωπή (T-HEALTH-03):
+  // τελευταία μέτρηση απόγευμα/βράδυ και όλες οι σιωπηλές ώρες νυχτερινές ή πρωινές (ο σταθμός ξυπνά με τον ήλιο).
+  let nightOnly = false;
+  if (lastH != null && lastH < end - 3 * H) {
+    const lh = athensHour(lastH);
+    nightOnly = lh >= EVENING_FROM;
+    for (let h = lastH + H; nightOnly && h < end; h += H) { const x = athensHour(h); if (!(x >= NIGHT_FROM || x < WAKE_BY)) nightOnly = false; }
+  }
+  if ((lastH == null || lastH < end - 3 * H) && !nightOnly) {
     C.push({ id: "H2", sev: "fault", aud: "user", text_el: lastMs ? `Ο σταθμός δεν στέλνει μετρήσεις από περίπου ${fmt(lastMs)} (ώρα Ελλάδας). Πιθανές αιτίες: τροφοδοσία του σταθμού (μπαταρίες AA, φωτοβολταϊκό) ή η πύλη (gateway) της περιοχής.` : "Ο σταθμός δεν έστειλε καμία μέτρηση το τελευταίο 24ωρο. Πιθανές αιτίες: τροφοδοσία του σταθμού (μπαταρίες AA, φωτοβολταϊκό) ή η πύλη (gateway) της περιοχής.", ev: { last_hour_end: lastMs ? new Date(lastMs).toISOString() : null } });
   }
   // H1 νυχτερινή σιωπή / διακοπές
@@ -133,6 +142,12 @@ async function inspect(read, dev, nowMs) {
 function mergeSince(checks, prev, nowIso) {
   const prevMap = new Map(((prev && prev.metadata && prev.metadata.checks) || []).map((c) => [c.id, c.since]));
   for (const c of checks) c.since = prevMap.get(c.id) || nowIso;
+  return checks;
+}
+// T-HEALTH-03: «γνωστό θέμα» = εύρημα που κρατά ≥ KNOWN_DAYS· η κάρτα δείχνει ως κατάσταση μόνο τα νέα.
+function markChronic(checks, nowIso) {
+  const now = Date.parse(nowIso);
+  for (const c of checks) { const s = Date.parse(c.since); c.chronic = Number.isFinite(s) && now - s >= KNOWN_DAYS * 86400000; }
   return checks;
 }
 function worst(checks) { return checks.some((c) => c.sev === "fault") ? "fault" : checks.some((c) => c.sev === "warning") ? "warning" : "ok"; }
@@ -191,11 +206,11 @@ async function run(R, nowMs, log) {
   async function writeOne(a) {
     try {
       const prev = (await R.devices.getDeviceData(a.dev.id, { variables: ["station_health"], qty: 1 }) || [])[0];
-      const checks = mergeSince(a.checks, prev, nowIso);
+      const checks = markChronic(mergeSince(a.checks, prev, nowIso), nowIso);   // T-HEALTH-03
       const status = worst(checks);
       if (status !== "ok") { nBad++; log(`stationHealth|${a.dev.name}|${status}|` + checks.map((c) => c.id + (c.since !== nowIso ? "(από " + c.since.slice(0, 10) + ")" : "")).join(",")); }
       await R.devices.sendDeviceData(a.dev.id, [{ variable: "station_health", value: status, time: nowIso,
-        metadata: { version: HEALTH_VERSION, shadow: SHADOW, checks, window_end: new Date(Math.floor(nowMs / H) * H).toISOString(), temp_hours: a.tHours, rain3_mm: a.rain3 == null ? null : r1(a.rain3), has_coords: !!a.dev.coords } }]);
+        metadata: { version: HEALTH_VERSION, shadow: SHADOW, checks, card_status: worst(checks.filter((c) => !c.chronic)), known: checks.filter((c) => c.chronic).map((c) => c.id), window_end: new Date(Math.floor(nowMs / H) * H).toISOString(), temp_hours: a.tHours, rain3_mm: a.rain3 == null ? null : r1(a.rain3), has_coords: !!a.dev.coords } }]);
     } catch (e) { log(`stationHealth: ${a.dev.name} σφάλμα εγγραφής ${e && e.message ? e.message : e}`); }
   }
   await Promise.all(Array.from({ length: CONCURRENCY }, writer));
@@ -249,7 +264,7 @@ function restClient(token) {
   };
 }
 
-if (typeof module !== "undefined" && module.exports) module.exports = { run, inspect, parseCoords, km, bestDaily, mergeSince, worst, fmt, athensHour, HEALTH_VERSION };
+if (typeof module !== "undefined" && module.exports) module.exports = { run, inspect, parseCoords, km, bestDaily, mergeSince, markChronic, worst, fmt, athensHour, HEALTH_VERSION };
 if (typeof process !== "undefined" && process.env && process.env.T_ANALYSIS_TOKEN) {
   run(restClient(process.env.T_ANALYSIS_TOKEN), Date.now(), (m) => console.log(m))
     .catch((e) => console.log("stationHealth: σφάλμα " + (e && e.message ? e.message : e)))
