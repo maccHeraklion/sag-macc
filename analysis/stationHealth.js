@@ -30,7 +30,7 @@ const H = 3600000;
 const P_MIN = 850, P_MAX = 1085, P_STEP = 6;
 // T-PRESSURE-OFF-01 (SC-0024): ώρα (UTC) που ο connector S2120 έπαψε να προσθέτει +5,5 hPa. Οι ωριαίοι μέσοι γύρω της
 // πέφτουν κατά ~5,5 χωρίς να φταίει ο αισθητήρας → τα δύο ζεύγη ωρών που την περιέχουν δεν κρίνονται. null = όχι ακόμη.
-const PRESSURE_OFFSET_REMOVED_AT = null;
+const PRESSURE_OFFSET_REMOVED_AT = "2026-12-10T10:16:00Z";   // SC-0024
 const RAIN_MAX_MMH = 450, KBDI_MAX = 203.2;
 const NEIGH_KM = 15, NEIGH_MM = 10, SILENT_MM = 0.5;
 const RAIN_VARS = ["rain_height", "rain_height_acc", "rain_gauge"];

@@ -273,7 +273,7 @@
   // T-PRESSURE-OFF-01: ο connector διορθώνεται· από την ώρα PARSER_PRESSURE_OFFSET_REMOVED_AT (UTC, SC-0024) οι τιμές
   // έρχονται ήδη σωστές. Οι παλαιότερες (ιστορικό, διαγράμματα) κρατούν το +5,5 και διορθώνονται εδώ. null = ακόμη ενεργό.
   const PARSER_PRESSURE_OFFSET_HPA = 5.5;
-  const PARSER_PRESSURE_OFFSET_REMOVED_AT = null;
+  const PARSER_PRESSURE_OFFSET_REMOVED_AT = "2026-12-10T10:16:00Z";   // SC-0024
   function pressureOffsetAt(timeMs) {
     const t0 = PARSER_PRESSURE_OFFSET_REMOVED_AT ? Date.parse(PARSER_PRESSURE_OFFSET_REMOVED_AT) : NaN;
     if (!Number.isFinite(t0)) return PARSER_PRESSURE_OFFSET_HPA;
