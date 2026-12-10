@@ -44,7 +44,9 @@ function parsePayload(payload) {
           data.push({ variable: "rain_gauge",  value: messages[ii].measurementValue*5/60, unit: "mm" });
         }
         else if (messages[ii].type === "barometric_pressure") {
-          data.push({ variable: "barometric_pressure_hpa",  value: (messages[ii].measurementValue+550)/100, unit: "hPa" });
+          // T-PRESSURE-OFF-01 (10/12/2026): χωρίς το +550 Pa — δεν υπάρχει στον decoder της Seeed· έναντι Open-Meteo
+          // (12 σταθμοί, 48 ω) η διαφορά πέφτει από +4,7 σε −0,8 hPa. Τιμές πριν την αλλαγή: +5,5 hPa (SC-0024).
+          data.push({ variable: "barometric_pressure_hpa",  value: messages[ii].measurementValue/100, unit: "hPa" });
         }
         else if (messages[ii].type === "wind_speed") {
           data.push({ variable: "wind_speed_kmh",  value: messages[ii].measurementValue*3.6, unit: "km/h" });

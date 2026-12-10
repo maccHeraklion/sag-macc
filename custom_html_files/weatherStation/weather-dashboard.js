@@ -268,16 +268,24 @@
     "67fe99b670defa000a954bbe": 179,   // sensecap_s2120_057C · ΚΟΞΑΡΗ
     "684c39adfcf7b1000a8dd206": 176,   // sensecap_s2120_047e · ΠΟΤΑΜΙΕΣ
   };
-  // Ο connector των S2120 προσθέτει 550 Pa σε κάθε μέτρηση πίεσης: `(τιμή + 550) / 100`. Δεν υπάρχει στον decoder
+  // Ο connector των S2120 πρόσθετε 550 Pa σε κάθε μέτρηση πίεσης: `(τιμή + 550) / 100`. Δεν υπάρχει στον decoder
   // της Seeed και απομακρύνει τις τιμές από το μοντέλο (με αυτό 3–7 hPa, χωρίς 1–2 hPa). Αφαιρείται εδώ.
-  // ΑΝ διορθωθεί ο connector (ενέργεια Α6 της αναφοράς), αυτή η τιμή γίνεται 0 ΤΗΝ ΙΔΙΑ ΣΤΙΓΜΗ.
+  // T-PRESSURE-OFF-01: ο connector διορθώνεται· από την ώρα PARSER_PRESSURE_OFFSET_REMOVED_AT (UTC, SC-0024) οι τιμές
+  // έρχονται ήδη σωστές. Οι παλαιότερες (ιστορικό, διαγράμματα) κρατούν το +5,5 και διορθώνονται εδώ. null = ακόμη ενεργό.
   const PARSER_PRESSURE_OFFSET_HPA = 5.5;
+  const PARSER_PRESSURE_OFFSET_REMOVED_AT = null;
+  function pressureOffsetAt(timeMs) {
+    const t0 = PARSER_PRESSURE_OFFSET_REMOVED_AT ? Date.parse(PARSER_PRESSURE_OFFSET_REMOVED_AT) : NaN;
+    if (!Number.isFinite(t0)) return PARSER_PRESSURE_OFFSET_HPA;
+    if (!Number.isFinite(timeMs)) return 0;            // χωρίς χρόνο: τρέχουσα τιμή, μετά την αλλαγή
+    return timeMs < t0 ? PARSER_PRESSURE_OFFSET_HPA : 0;
+  }
   const STALE_HOURS = 6;                       // τιμή παλαιότερη → «—» και «Ο σταθμός δεν στέλνει από…»
 
   // Πίεση σταθμού (όπως τη γράφει ο connector) → πίεση στη στάθμη της θάλασσας (πρότυπη ατμόσφαιρα ICAO).
   // Χωρίς γνωστό υψόμετρο: null (η σελίδα δείχνει τότε την πίεση στο ύψος του σταθμού).
-  function pressureToMsl(hpa, altitudeM) {
-    const p = Number(hpa) - PARSER_PRESSURE_OFFSET_HPA;
+  function pressureToMsl(hpa, altitudeM, timeMs) {
+    const p = Number(hpa) - pressureOffsetAt(timeMs);
     if (!Number.isFinite(p) || !Number.isFinite(altitudeM)) return null;
     return p * Math.pow(1 - 2.25577e-5 * altitudeM, -5.25588);
   }
@@ -577,7 +585,7 @@
     const rows = sorted.slice(0, 12).map((row) => {
       const val = (names, digits, unit) => {
         const rec = names.map((name) => row[name]).find(Boolean);
-        return rec ? `${fmt(displayValue(rec.variable, rec.value), digits)} ${unit}` : "—";
+        return rec ? `${fmt(displayValue(rec.variable, rec.value, rec.time || row.time), digits)} ${unit}` : "—";
       };
       return `<tr><td>${esc(formatTime(row.time))}</td><td>${val(["air_temperature", "temperature"], 1, "°C")}</td><td>${val(["air_humidity", "humidity"], 0, "%")}</td><td>${val(["barometric_pressure_hpa", "pressure"], 1, "hPa")}</td><td>${val(["wind_speed_kmh"], 2, "km/h")}</td><td>${val(["wind_direction_sensor", "wind_direction", "wind_dir"], 0, "°")}</td><td>${val(["uv_index"], 0, "")}</td><td>${val(["light_intensity", "lux", "illuminance", "solar_radiation_lux"], 0, "lux")}</td><td>${rainForRow(row)}</td><td>Έγκυρο</td></tr>`;
     });
@@ -610,7 +618,7 @@
     if (def.rain) return rainMetric(def.rain);
     const rec = getMetric(deviceId, def);
     if (!rec || !PRESSURE_VARS.has(rec.variable)) return rec;
-    return { ...rec, value: displayValue(rec.variable, rec.value) };
+    return { ...rec, value: displayValue(rec.variable, rec.value, rec.time) };
   }
 
   // Υψόμετρο του σταθμού που προβάλλεται: παράμετρος widget `altitude_m`, αλλιώς ο πίνακας STATION_ALTITUDE_M.
@@ -621,10 +629,12 @@
     return Number.isFinite(alt) ? alt : null;
   }
   // Η τιμή όπως εμφανίζεται: η πίεση σε στάθμη θάλασσας όταν ξέρουμε το υψόμετρο· όλα τα άλλα αυτούσια.
-  function displayValue(variable, value) {
+  function displayValue(variable, value, time) {
     if (!PRESSURE_VARS.has(variable)) return value;
-    const msl = pressureToMsl(value, stationAltitude());
-    return msl == null ? value : msl;
+    const t = new Date(time).getTime();
+    const msl = pressureToMsl(value, stationAltitude(), t);
+    // χωρίς υψόμετρο: πίεση στο ύψος του σταθμού, πάντα χωρίς το +5,5 του connector
+    return msl == null ? (Number.isFinite(Number(value)) ? Number(value) - pressureOffsetAt(t) : value) : msl;
   }
   function pressureFoot() {
     const alt = stationAltitude();
@@ -744,7 +754,7 @@
     const rows = [];
     historyRowsForRange(range).forEach((row) => {
       const rec = names.map((name) => row[name]).find(Boolean);
-      if (rec && (!deviceId || deviceId === "default" || !rec.device || rec.device === deviceId) && Number.isFinite(Number(rec.value))) rows.push({ time: row.time, value: Number(displayValue(rec.variable, rec.value)) });
+      if (rec && (!deviceId || deviceId === "default" || !rec.device || rec.device === deviceId) && Number.isFinite(Number(rec.value))) rows.push({ time: row.time, value: Number(displayValue(rec.variable, rec.value, rec.time || row.time)) });
     });
     return rows.sort((a, b) => new Date(a.time).getTime() - new Date(b.time).getTime());
   }

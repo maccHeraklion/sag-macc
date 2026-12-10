@@ -20,13 +20,17 @@
  */
 // Runtime node-rt2025: χωρίς βιβλιοθήκες — REST API του TagoIO με fetch και το διακριτικό της ανάλυσης (T_ANALYSIS_TOKEN)·
 // δικαιώματα από πολιτική Access Management (ανάγνωση σταθμών/αγρών, εγγραφή station_health μόνο στους σταθμούς).
-const HEALTH_VERSION = "stationHealth v1.1 · 2026-12-09";   // T-HEALTH-03: νυχτερινή σιωπή ≠ σιωπηλός σταθμός · γνωστά θέματα
+const HEALTH_VERSION = "stationHealth v1.2 · 2026-12-10";   // T-PRESSURE-OFF-01: η αλλαγή −5,5 hPa του connector δεν είναι «απότομη αλλαγή»
+// v1.1    // T-HEALTH-03: νυχτερινή σιωπή ≠ σιωπηλός σταθμός · γνωστά θέματα
 const KNOWN_DAYS = 3;                // T-HEALTH-03: εύρημα που κρατά ≥ 3 ημέρες = «γνωστό θέμα» (όχι νέα βλάβη στην κάρτα)
 const EVENING_FROM = 15, NIGHT_FROM = 17, WAKE_BY = 10;   // ώρες Ελλάδας: τελευταία μέτρηση απόγευμα, σιωπή μόνο νύχτα/πρωί
 const SHADOW = true;
 const TZ = "Europe/Athens";
 const H = 3600000;
 const P_MIN = 850, P_MAX = 1085, P_STEP = 6;
+// T-PRESSURE-OFF-01 (SC-0024): ώρα (UTC) που ο connector S2120 έπαψε να προσθέτει +5,5 hPa. Οι ωριαίοι μέσοι γύρω της
+// πέφτουν κατά ~5,5 χωρίς να φταίει ο αισθητήρας → τα δύο ζεύγη ωρών που την περιέχουν δεν κρίνονται. null = όχι ακόμη.
+const PRESSURE_OFFSET_REMOVED_AT = null;
 const RAIN_MAX_MMH = 450, KBDI_MAX = 203.2;
 const NEIGH_KM = 15, NEIGH_MM = 10, SILENT_MM = 0.5;
 const RAIN_VARS = ["rain_height", "rain_height_acc", "rain_gauge"];
@@ -114,8 +118,7 @@ async function inspect(read, dev, nowMs) {
   const bad = pv.filter(([, v]) => v < P_MIN || v > P_MAX);
   if (bad.length) C.push({ id: "H3", sev: "fault", aud: "user", text_el: `Ο αισθητήρας πίεσης δίνει αδύνατες τιμές (${r1(bad[0][1])} hPa). Οι τιμές πίεσης του σταθμού δεν είναι αξιόπιστες.`, ev: { n: bad.length, v: r1(bad[0][1]) } });
   else {
-    let step = null;
-    for (let i = 1; i < pv.length; i++) if (pv[i][0] - pv[i - 1][0] === H && Math.abs(pv[i][1] - pv[i - 1][1]) > P_STEP) { step = { at: pv[i][0], d: pv[i][1] - pv[i - 1][1] }; break; }
+    const step = pressureStep(pv);
     if (step) C.push({ id: "H3s", sev: "warning", aud: "user", text_el: `Η πίεση άλλαξε απότομα κατά ${r1(step.d)} hPa μέσα σε μία ώρα (${fmt(step.at)}) — πιθανή βλάβη του αισθητήρα πίεσης.`, ev: { at: new Date(step.at).toISOString(), d: r1(step.d) } });
   }
   // H4 χαμένη μεταβλητή
@@ -139,6 +142,16 @@ async function inspect(read, dev, nowMs) {
   return { checks: C, rain3, tHours: tH, lastMs };
 }
 
+/** πρώτο ζεύγος διαδοχικών ωρών με μεταβολή > P_STEP, εκτός των ζευγών γύρω από την αλλαγή του connector */
+function pressureStep(pv, offAt = PRESSURE_OFFSET_REMOVED_AT) {
+  const t0 = offAt ? Date.parse(offAt) : NaN;
+  for (let i = 1; i < pv.length; i++) {
+    if (pv[i][0] - pv[i - 1][0] !== H) continue;
+    if (Number.isFinite(t0) && pv[i - 1][0] <= t0 && t0 < pv[i][0] + H) continue;
+    if (Math.abs(pv[i][1] - pv[i - 1][1]) > P_STEP) return { at: pv[i][0], d: pv[i][1] - pv[i - 1][1] };
+  }
+  return null;
+}
 function mergeSince(checks, prev, nowIso) {
   const prevMap = new Map(((prev && prev.metadata && prev.metadata.checks) || []).map((c) => [c.id, c.since]));
   for (const c of checks) c.since = prevMap.get(c.id) || nowIso;
@@ -264,7 +277,7 @@ function restClient(token) {
   };
 }
 
-if (typeof module !== "undefined" && module.exports) module.exports = { run, inspect, parseCoords, km, bestDaily, mergeSince, markChronic, worst, fmt, athensHour, HEALTH_VERSION };
+if (typeof module !== "undefined" && module.exports) module.exports = { run, inspect, parseCoords, km, bestDaily, mergeSince, markChronic, worst, fmt, athensHour, pressureStep, HEALTH_VERSION };
 if (typeof process !== "undefined" && process.env && process.env.T_ANALYSIS_TOKEN) {
   run(restClient(process.env.T_ANALYSIS_TOKEN), Date.now(), (m) => console.log(m))
     .catch((e) => console.log("stationHealth: σφάλμα " + (e && e.message ? e.message : e)))

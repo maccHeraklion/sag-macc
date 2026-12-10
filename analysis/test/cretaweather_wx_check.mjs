@@ -14,13 +14,15 @@ function run(code) {
   if (a < 0 || b < 0) return ["X0 δεν βρέθηκε το μπλοκ"];
   let W; try { W = new Function(code.slice(a, b) + "\nreturn { STATION_ALTITUDE_M, PARSER_PRESSURE_OFFSET_HPA, STALE_HOURS, pressureToMsl, windChillApplies, circularMeanDeg, isStaleAt };")(); } catch (e) { return ["X0 φόρτωση: " + e.message]; }
 
-  // X1 πίεση: ζωντανές τιμές 5/10 ~19:00 έναντι μοντέλου Open-Meteo (MSL 1020,4–1020,5 hPa)
-  const galyfa = W.pressureToMsl(988.7, W.STATION_ALTITUDE_M["684c458bcd7675000a9ae991"]);
-  const potamies = W.pressureToMsl(1006.6, W.STATION_ALTITUDE_M["684c39adfcf7b1000a8dd206"]);
+  // X1 πίεση: ζωντανές τιμές 5/10 ~19:00 έναντι μοντέλου Open-Meteo (MSL 1020,4–1020,5 hPa) — τιμές ΠΡΙΝ τη διόρθωση του connector
+  // (T-PRESSURE-OFF-01, SC-0024), άρα με το +5,5· ο χρόνος τους δίνεται ρητά ώστε ο έλεγχος να ισχύει πριν και μετά την αλλαγή.
+  const OLD = Date.parse("2026-10-05T19:00:00Z");
+  const galyfa = W.pressureToMsl(988.7, W.STATION_ALTITUDE_M["684c458bcd7675000a9ae991"], OLD);
+  const potamies = W.pressureToMsl(1006.6, W.STATION_ALTITUDE_M["684c39adfcf7b1000a8dd206"], OLD);
   ok(near(galyfa, 1020.4, 3), "X1α Γαλύφα 988,7 → ~1020 hPa στη θάλασσα (" + galyfa?.toFixed(1) + ")");
   ok(near(potamies, 1020.5, 3), "X1β Ποταμιές 1006,6 → ~1020 hPa στη θάλασσα (" + potamies?.toFixed(1) + ")");
   ok(near(galyfa, potamies, 4), "X1γ δύο κοντινοί σταθμοί σε διαφορετικό υψόμετρο συμφωνούν στη θάλασσα (≤ 4 hPa: αβεβαιότητα υψομέτρου DEM ±15 m ≈ ±1,8 hPa)");
-  ok(W.pressureToMsl(1010, 0) === 1004.5, "X1δ υψόμετρο 0: αφαιρείται μόνο το +5,5 του connector (" + W.pressureToMsl(1010, 0) + ")");
+  ok(W.pressureToMsl(1010, 0, OLD) === 1004.5, "X1δ υψόμετρο 0: αφαιρείται μόνο το +5,5 του connector (" + W.pressureToMsl(1010, 0, OLD) + ")");
   ok(W.pressureToMsl(1010, undefined) === null, "X1ε άγνωστο υψόμετρο → null (η σελίδα δείχνει την πίεση του σταθμού)");
   ok(W.PARSER_PRESSURE_OFFSET_HPA === 5.5, "X1ζ αντιστάθμιση connector 5,5 hPa");
   ok(Object.keys(W.STATION_ALTITUDE_M).length === 4, "X1η υψόμετρο και για τους 4 σταθμούς");
@@ -47,8 +49,8 @@ function run(code) {
   // X5 η σελίδα χρησιμοποιεί τα βοηθητικά εκεί που πρέπει
   ok(!/AGG_AVG_VARS = \[[^\]]*wind_direction_sensor/.test(code), "X5α η κατεύθυνση δεν περνά από τον αριθμητικό μέσο όρο του server");
   ok(/acc\.circ \? circularMeanDeg\(acc\.angles\)/.test(code), "X5β τα διαγράμματα κατεύθυνσης με circularMeanDeg");
-  ok(/value: Number\(displayValue\(rec\.variable, rec\.value\)\)/.test(code), "X5γ τα διαγράμματα πίεσης σε στάθμη θάλασσας");
-  ok(/fmt\(displayValue\(rec\.variable, rec\.value\), digits\)/.test(code), "X5δ ο πίνακας ιστορικού σε στάθμη θάλασσας");
+  ok(/value: Number\(displayValue\(rec\.variable, rec\.value, rec\.time \|\| row\.time\)\)/.test(code), "X5γ τα διαγράμματα πίεσης σε στάθμη θάλασσας");
+  ok(/fmt\(displayValue\(rec\.variable, rec\.value, rec\.time \|\| row\.time\), digits\)/.test(code), "X5δ ο πίνακας ιστορικού σε στάθμη θάλασσας");
   ok(/key === "wind_chill" && !windChillApplies\(/.test(code), "X5ε «Όλες οι μεταβλητές»: δείκτης ψυχρότητας μόνο όπου ορίζεται");
   ok(/const stale = !def\.rain && rec && isStaleAt\(rec\.time, Date\.now\(\), STALE_HOURS\)/.test(code), "X5ζ οι κάρτες δείχνουν «—» για παλιές τιμές");
   return f;
@@ -63,7 +65,7 @@ const mutants = [
   ["αριθμητικός μέσος γωνιών", (s) => s.replace("const deg = Math.atan2(s, c) * 180 / Math.PI;", "const deg = degs.reduce((x, y) => x + Number(y), 0) / n;")],
   ["παλιά μετά από 6 ημέρες", (s) => s.replace("const STALE_HOURS = 6;", "const STALE_HOURS = 144;")],
   ["κατεύθυνση ξανά στον server", (s) => s.replace('"wind_speed_kmh", "uv_index", "light_intensity"];', '"wind_speed_kmh", "wind_direction_sensor", "uv_index", "light_intensity"];')],
-  ["διαγράμματα χωρίς στάθμη θάλασσας", (s) => s.replace("value: Number(displayValue(rec.variable, rec.value)) });", "value: Number(rec.value) });")],
+  ["διαγράμματα χωρίς στάθμη θάλασσας", (s) => s.replace("value: Number(displayValue(rec.variable, rec.value, rec.time || row.time)) });", "value: Number(rec.value) });")],
 ];
 let killed = 0;
 for (const [name, mut] of mutants) {
