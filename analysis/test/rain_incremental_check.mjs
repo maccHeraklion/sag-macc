@@ -87,7 +87,7 @@ function feed(dev, kind, from, to, st) {   // προσθέτει δεδομέν�
   for (let t = from - (from % 300000) + 300000; t <= to; t += 300000) {
     if (silent(t)) continue;
     if (kind === "acc") { st.acc = Math.round((st.acc + rainAt(t)) * 1000) / 1000; dev.add("rain_height_acc", t, st.acc); }
-    else if (t % 600000 === 0) dev.add("rain_height", t, Math.round(rainAt(t) * 2 * 1000) / 1000);
+    else dev.add("rain_height", t, rainAt(t));   // σταθμός ρυθμού ανά 5΄: T-RAIN-STEP-01 ×1, ίδιο με τη v34.3 (το βήμα ελέγχεται στο rain_step_check)
   }
 }
 
@@ -136,14 +136,17 @@ async function scenario(Anew, Aold, kind, opts) {
 async function run(srcNew) {
   const f = []; const ok = (c, m) => { if (!c) f.push(m); };
   let An, Ao; try { An = load(srcNew); Ao = load(OLD); } catch (e) { return ["φόρτωση: " + e.message]; }
-  ok(An.RAIN_VERSION === "v34.5 · 2026-11-28" && Ao.RAIN_VERSION === "v34.3 · 2026-11-09", "I0 εκδόσεις v34.5 / v34.3");
+  ok(An.RAIN_VERSION === "v34.6 · 2026-12-10" && Ao.RAIN_VERSION === "v34.3 · 2026-11-09", "I0 εκδόσεις v34.6 / v34.3");
   for (const kind of ["acc", "rate"]) {
     const r = await scenario(An, Ao, kind);
     f.push(...r.f);
     const avg = (a) => a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0;
     ok(r.reads.light.length >= 15, "I2 " + kind + " οι περισσότερες εκτελέσεις είναι ελαφριές (" + r.reads.light.length + " ελαφριές, " + r.reads.full.length + " πλήρεις)");
     ok(r.reads.full.length >= 1 && r.reads.full.length <= 3, "I2 " + kind + " πλήρης κύκλος 1–3 φορές στο 20ωρο (μετάβαση + μεσάνυχτα) (" + r.reads.full.length + ")");
-    ok(avg(r.reads.light) * 4 < avg(r.reads.full), "I2 " + kind + " ελαφρύς < ¼ του πλήρους σε εγγραφές (" + Math.round(avg(r.reads.light)) + " έναντι " + Math.round(avg(r.reads.full)) + ")");
+    // T-RAIN-STEP-01: οι σταθμοί ρυθμού διαβάζουν ΣΤΑΘΕΡΑ ≤ 13 δείγματα ανά εκτέλεση για το βήμα (ίδιο κόστος σε ελαφρύ και πλήρη)·
+    // η σύγκριση αφορά το μεταβλητό μέρος. Το σταθερό κόστος ελέγχεται χωριστά (≤ 13).
+    const fixed = kind === "rate" ? 13 : 0;
+    ok((avg(r.reads.light) - fixed) * 4 < avg(r.reads.full) - fixed, "I2 " + kind + " ελαφρύς < ¼ του πλήρους σε εγγραφές, χωρίς το σταθερό βήμα " + fixed + " (" + Math.round(avg(r.reads.light)) + " έναντι " + Math.round(avg(r.reads.full)) + ")");
   }
   const O = await scenario(An, Ao, "acc", { outage: true });
   f.push(...O.f.map(x => "I5 " + x));

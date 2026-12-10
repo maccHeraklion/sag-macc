@@ -66,7 +66,7 @@ async function run(src) {
   const blk = coreBlock(CORE);
   ok(blk && src.includes(blk), "U0 το τμήμα μετρητή είναι ΑΥΤΟΥΣΙΟ αντίγραφο του πυρήνα");
   let A; try { A = load(src); } catch (e) { return ["φόρτωση: " + e.message]; }
-  ok(A.RAIN_VERSION === "v34.5 · 2026-11-28", "U1 έκδοση v34.5 (T-RAIN-UTC-01)");
+  ok(A.RAIN_VERSION === "v34.6 · 2026-12-10", "U1 έκδοση v34.6 (T-RAIN-STEP-01)");
 
   // U2 · περίοδοι: γέφυρα και ώρα Ελλάδας
   const P = (u, t) => A.periodContaining(u, Z(t), TZ, cut);
@@ -139,12 +139,14 @@ async function run(src) {
   const d5r = by(s5, "rain_height_daily").find(x => x.metadata.period_key === "2026-10-05");
   ok(d5r && Math.abs(d5r.value - 0.254 * 48) < 0.001, "U5 μηδενισμός: 5/10 = " + (d5r && d5r.value) + " (48 βήματα = 12,192 mm)");
 
-  // U6 · σταθμός χωρίς μετρητή (fw 1.13): εκτίμηση
+  // U6 · σταθμός χωρίς μετρητή (fw 1.13): εκτίμηση. Δείγματα ανά 10΄ → T-RAIN-STEP-01 ×2 (ήταν 6 mm ως τη v34.5).
   const rate = []; for (let t = t0; t <= now3; t += 600000) rate.push({ t, v: rainy(t) ? 0.5 : 0 });
   const dvT = fakeDevice({ rain_height: rate });
   const s6 = await runAt(A, "2026-10-06T09:02:00Z", dvT);
   const p6 = by(s6, "current_rain_height_daily")[0];
-  ok(p6 && p6.metadata.status === "estimate" && Math.abs(p6.value - 6) < 1e-6, "U6 ρυθμός = εκτίμηση 6 mm (" + JSON.stringify(p6 && [p6.value, p6.metadata.status]) + ")");
+  ok(p6 && p6.metadata.status === "estimate" && Math.abs(p6.value - 12) < 1e-6, "U6 ρυθμός = εκτίμηση 12 mm, βήμα 10΄ ×2 (" + JSON.stringify(p6 && [p6.value, p6.metadata.status]) + ")");
+  const h6 = by(s6, "rain_height_hourly").find(x => x.metadata.step_factor != null);
+  ok(h6 && h6.metadata.step_min === 10 && h6.metadata.step_factor === 2, "U6β metadata βήματος 10΄ ×2 (" + JSON.stringify(h6 && [h6.metadata.step_min, h6.metadata.step_factor]) + ")");
 
   // U7 · Φέτος από μηνιαίες εγγραφές v33 (Μάρτιος–Σεπτέμβριος) + τρέχων μήνας → μερικό «από 2026-03»
   const mon = [];

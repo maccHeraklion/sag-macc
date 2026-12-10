@@ -29,6 +29,11 @@
  *     ξεκινά στην αρχή της αντίστοιχης περιόδου ώρας Ελλάδας: ημέρα 1/12 = 30/11 22:00Z–2/12 00:00Z (26 ω), εβδομάδα
  *     W49 = 29/11 22:00Z–7/12 00:00Z, Δεκέμβριος = 30/11 22:00Z–1/1/2027 00:00Z. Οι εγγραφές 5/10–30/11 μένουν σε ώρα Ελλάδας.
  *
+ * 12. ΒΗΜΑ ΣΤΑΘΜΟΥ (v34.6, 10/12/2026 · T-RAIN-STEP-01, απόφαση Μιχάλη): στους σταθμούς χωρίς μετρητή το άθροισμα του
+ *     rain_height (= ένταση × 5/60) πολλαπλασιάζεται με βήμα/5 (διάμεσος 12 διαστημάτων, ακέραια λεπτά). Σταθμοί 5΄ ×1
+ *     (αμετάβλητοι)· σταθμοί 10΄ (Μελίβοια 1 / 3 κ.ά.) ×2. metadata.step_min / step_factor σε κάθε εκτίμηση ρυθμού.
+ *     Εγγραφές πριν από τις 10/12 ΔΕΝ ξαναγράφονται (immutable): οι παλιές εκτιμήσεις των σταθμών 10΄ είναι το μισό.
+ *
  * Το παλαιότερο ιστορικό (εγγραφές v33) ΔΕΝ σβήνεται ούτε ξαναγράφεται.
  * ΔΕΝ αγγίζει άρδευση, ηλεκτροβάνες, ελεγκτές. Γράφει μόνο τις μεταβλητές βροχής των σταθμών S2120.
  *
@@ -41,7 +46,7 @@ const { Analysis, Resources, Account, Device } = require("@tago-io/sdk");
 const moment = require("moment-timezone");
 
 const RAIN_ALG = "v34";
-const RAIN_VERSION = "v34.5 · 2026-11-28";
+const RAIN_VERSION = "v34.6 · 2026-12-10";
 const DEFAULT_TZ = "Europe/Athens";
 const DEFAULT_CUTOVER = "2026-10-04T21:00:00.000Z";   // Δευτέρα 5/10/2026 00:00 ώρα Ελλάδας
 const DEFAULT_UTC_FROM = "2026-12-01T00:00:00.000Z";  // T-RAIN-UTC-01: Τρίτη 1/12/2026 00:00 UTC — από εδώ περίοδοι σε UTC
@@ -70,6 +75,25 @@ async function _sagAccPointAtOrBefore(device, iso) {
   if (!e) return null;
   const v = Number(e.value), t = Date.parse(e.time);
   return (Number.isFinite(v) && Number.isFinite(t)) ? { v, t } : null;
+}
+// T-RAIN-STEP-01 (10/12/2026): ο parser S2120 γράφει rain_height = ένταση(mm/h) × 5/60 — βροχή ΕΝΟΣ 5λέπτου, όποιο κι αν
+// είναι το βήμα του σταθμού. Σε σταθμό που εκπέμπει κάθε 10΄ το απλό άθροισμα δίνει τη μισή βροχή. Συντελεστής = βήμα / 5,
+// βήμα = διάμεσος των 12 τελευταίων διαστημάτων ως το endISO, σε ακέραια λεπτά (5,04΄ → 5 → ×1 ακριβώς). Χαμένα πακέτα
+// ΔΕΝ γεμίζουν (συντηρητικό). Λιγότερα από 3 διαστήματα ή βήμα εκτός 1–30΄ → ×1 (άγνωστο βήμα = όπως πριν).
+const _SAG_RATE_NOMINAL_MIN = 5;
+async function _sagRateStepFactor(device, endISO) {
+  try {
+    const r = await device.getData({ variables: ['rain_height'], end_date: endISO, qty: 13, ordination: 'descending' });
+    const T = (Array.isArray(r) ? r : []).map(x => Date.parse(x.time)).filter(Number.isFinite).sort((a, b) => a - b);
+    const D = [];
+    for (let i = 1; i < T.length; i++) { const d = (T[i] - T[i - 1]) / 60000; if (d > 0.5) D.push(d); }
+    if (D.length < 3) return { factor: 1, stepMin: null, n: D.length };
+    D.sort((a, b) => a - b);
+    const med = D.length % 2 ? D[(D.length - 1) / 2] : (D[D.length / 2 - 1] + D[D.length / 2]) / 2;
+    const stepMin = Math.round(med);
+    if (!(stepMin >= 1 && stepMin <= 30)) return { factor: 1, stepMin: null, n: D.length };
+    return { factor: stepMin / _SAG_RATE_NOMINAL_MIN, stepMin, n: D.length };
+  } catch (x) { return { factor: 1, stepMin: null, n: 0 }; }
 }
 async function _sagRainFromCounter(device, startISO, endISO, endPt, maxLeadMin) {
   try {
@@ -187,21 +211,24 @@ async function rainCounterWindow(device, startISO, endISO, leadMin) {
 }
 
 // ---------- Βροχή παραθύρου από ΡΥΘΜΟ (firmware 1.13, χωρίς μετρητή) — ΕΚΤΙΜΗΣΗ ----------
-async function rainRateWindow(device, startISO, endISO) {
+async function rainRateWindow(device, startISO, endISO, step) {
   const S = Date.parse(startISO), E = Date.parse(endISO), span = Math.max(E - S, 1);
   const last = await lastPointAtOrBefore(device, 'rain_height', endISO);
   if (!last || last.t <= S) return { known: false, why: 'σιωπηλός σταθμός (ρυθμός)' };
   const first = await firstPointIn(device, 'rain_height', startISO, endISO);
   if (!first) return { known: false, why: 'κανένα σημείο ρυθμού στο παράθυρο' };
-  const sum = scalarOf(await device.getData({ variables: ['rain_height'], query: 'sum', start_date: startISO, end_date: endISO }));
-  if (!Number.isFinite(sum) || sum < 0) return { known: false, why: 'άκυρο άθροισμα ρυθμού' };
+  const raw = scalarOf(await device.getData({ variables: ['rain_height'], query: 'sum', start_date: startISO, end_date: endISO }));
+  if (!Number.isFinite(raw) || raw < 0) return { known: false, why: 'άκυρο άθροισμα ρυθμού' };
+  const f = (step && Number.isFinite(step.factor) && step.factor > 0) ? step.factor : 1;   // T-RAIN-STEP-01
+  const sum = raw * f;
   const spanH = span / 3600000;
   if (sum > _SAG_RAIN_MAX_MMH * spanH + 0.254) return { known: false, why: 'αδύνατο άθροισμα ρυθμού' };
   // κάλυψη από τα άκρα (σιωπή στην αρχή/στο τέλος)· ένα δείγμα ρυθμού αντιστοιχεί σε ≤ 15΄ πριν από αυτό
   const lo = Math.max(S, first.t - 15 * 60000), hi = (E - last.t) / 60000 <= _SAG_RAIN_ACC_FRESH_MIN ? E : last.t;
   const coverage = clamp01((hi - lo) / span);
   if (coverage < MIN_COV) return { known: false, why: 'ελάχιστη κάλυψη (ρυθμός)' };
-  return { known: true, mm: r3(sum), coverage, status: 'estimate', partial: coverage < FULL_COV };
+  return { known: true, mm: r3(sum), coverage, status: 'estimate', partial: coverage < FULL_COV,
+    step_min: step ? step.stepMin : null, step_factor: f };
 }
 
 // ---------- Περίοδοι (ώρα Ελλάδας, με γέφυρα προς τα όρια UTC της v33) ----------
@@ -308,7 +335,7 @@ function payload(variable, p, res, extra) {
       period_start_utc: iso(p.s), period_end_utc: iso(p.e),
       status: res.status, partial: !!res.partial, coverage: Math.round(res.coverage * 1000) / 1000,
       method: res.method, calc_at: new Date().toISOString(),
-    }, extra || {}),
+    }, (res.step_factor != null) ? { step_min: res.step_min, step_factor: res.step_factor } : {}, extra || {}),
   };
 }
 async function fetchRecords(device, variable, fromMs, toMs) {
@@ -327,10 +354,11 @@ async function computeForDevice(device, name, cfg) {
   const method = counter ? 'counter' : 'rate_sum';
   const rateLast = counter ? null : await lastPointAtOrBefore(device, 'rain_height', iso(now));
   const lastMs = counter ? accLast.t : (rateLast ? rateLast.t : null);
+  const step = (counter || !rateLast) ? null : await _sagRateStepFactor(device, iso(now));   // T-RAIN-STEP-01: μία φορά ανά εκτέλεση
   const ctx = { lastMs, accFirstMs: accFirst ? accFirst.t : null };
   const windowRain = async (sMs, eMs, leadMin) => {
     if (lastMs == null || lastMs <= sMs) return { known: false, why: 'σιωπηλός σταθμός' };   // χωρίς ανάγνωση
-    const res = counter ? await rainCounterWindow(device, iso(sMs), iso(eMs), leadMin) : await rainRateWindow(device, iso(sMs), iso(eMs));
+    const res = counter ? await rainCounterWindow(device, iso(sMs), iso(eMs), leadMin) : await rainRateWindow(device, iso(sMs), iso(eMs), step);
     if (res.known) res.method = method;
     return res;
   };
@@ -483,7 +511,7 @@ async function computeForDevice(device, name, cfg) {
   }
 
   if (out.length) await device.sendData(out);
-  console.log(`[${name}] ${counter ? 'μετρητής' : 'ρυθμός (εκτίμηση)'} · ${full ? 'πλήρης' : 'ελαφρύς'} · εγγραφές ${out.length}` + (log.length ? ' · ' + log.join(' · ') : '')
+  console.log(`[${name}] ${counter ? 'μετρητής' : 'ρυθμός (εκτίμηση' + (step ? ', βήμα ' + (step.stepMin == null ? '?' : step.stepMin + '΄') + ' ×' + step.factor : '') + ')'} · ${full ? 'πλήρης' : 'ελαφρύς'} · εγγραφές ${out.length}` + (log.length ? ' · ' + log.join(' · ') : '')
     + ` · σήμερα ${day.known ? r3(day.mm) + ' mm' + (day.partial ? ' ≥' : '') : '—'} · φέτος ${yPtd.known ? yPtd.mm + ' mm' + (yPtd.partial ? ' ≥ από ' + yPtd.since : '') : '—'}`);
 }
 
@@ -538,5 +566,5 @@ async function startAnalysis(context) {
   }
 }
 
-if (typeof module !== "undefined" && module.exports) module.exports = { computeForDevice, periodContaining, periodContainingTz, setUtcFrom: (ms) => { UTC_FROM_MS = ms; }, previousPeriod, readRecord, indexRecords, sumIndex, rainCounterWindow, rainRateWindow, RAIN_VERSION };
+if (typeof module !== "undefined" && module.exports) module.exports = { computeForDevice, periodContaining, periodContainingTz, setUtcFrom: (ms) => { UTC_FROM_MS = ms; }, previousPeriod, readRecord, indexRecords, sumIndex, rainCounterWindow, rainRateWindow, _sagRateStepFactor, RAIN_VERSION };
 Analysis.use(startAnalysis);

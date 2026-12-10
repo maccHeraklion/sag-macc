@@ -81,7 +81,7 @@ async function run(src) {
     for (const k of Object.keys(old)) if (k.startsWith("diag_stats__")) { const o = JSON.parse(old[k].value); o.t -= 30 * 60; old[k].value = JSON.stringify(o); }
     D = await tick(src, old, false);
   } catch (e) { return ["εκτέλεση: " + e.message]; }
-  ok(A.K.SAG_KERNEL_VERSION.startsWith("v50.196 · 2026-11-27"), "Κ0 έκδοση v50.196");
+  ok(A.K.SAG_KERNEL_VERSION.startsWith("v50.197 · 2026-12-10"), "Κ0 έκδοση v50.196");
   ok(raw400(A.calls, "EM1") === 1 && raw400(A.calls, "LMS1") === 1, "Κ1 πρώτος κύκλος: μία πλήρης ανάγνωση ανά όργανο (" + raw400(A.calls, "EM1") + "/" + raw400(A.calls, "LMS1") + ")");
   ok(maxes(A.calls) >= 21, "Κ1β πρώτος κύκλος: συμπλήρωση ιστορικού (" + maxes(A.calls) + " «max»)");
   ok(raw400(B.calls, "EM1") === 0 && raw400(B.calls, "LMS1") === 0, "Κ2 δεύτερος ωριαίος: ΚΑΜΙΑ ανάγνωση 400 δειγμάτων (" + raw400(B.calls, "EM1") + "/" + raw400(B.calls, "LMS1") + ")");
