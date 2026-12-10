@@ -5,9 +5,12 @@
 // Για κάθε υποψήφια: Open-Meteo surface_pressure 48 ω έναντι του ωριαίου μέσου του σταθμού (πριν 2026-12-10T10:16Z −5,5 hPa, SC-0024·
 // η ώρα 10:00 παραλείπεται) → μέση διαφορά, σ, και υψόμετρο σταθμού από την πίεση (υψομετρικός τύπος, Τ του Open-Meteo).
 // Η ενεργή θέση = φόρμα, αλλιώς ετικέτα (όπως πρόγνωση v10 / πυρήνας). Συντεταγμένες τυπώνονται ΜΟΝΟ στην κονσόλα TagoIO (ιδιωτική).
-// Πολιτική 6aa2e0cf. Δεν γράφει τίποτα.
+// Πολιτική 6aa2e0cf. Δεν γράφει τίποτα. Scope (προαιρετικό): {"codes":["0514",...],"top":4} — μόνο αυτοί οι σταθμοί, έως top γειτονικές γραμμές
+// (η κονσόλα κρατά μόνο τις τελευταίες 200 γραμμές).
 const TOKEN = process.env.T_ANALYSIS_TOKEN, API = "https://api.us-e1.tago.io", P = "POS|", PMIN = 540;
 const T0 = Date.parse("2026-12-10T10:16:00Z"), H10 = Date.parse("2026-12-10T10:00:00Z"), OFF = 5.5;
+let SCOPE = {}; try { const sc = JSON.parse(process.env.T_ANALYSIS_DATA || "null"); SCOPE = (Array.isArray(sc) ? sc[0] : sc) || {}; } catch (e) { SCOPE = {}; }
+const ONLY = Array.isArray(SCOPE.codes) ? SCOPE.codes.map((c) => String(c).toLowerCase()) : null, TOP = Number(SCOPE.top) > 0 ? Number(SCOPE.top) : 1e9;
 const sleep = (ms) => new Promise((s) => setTimeout(s, ms));
 async function get(path) {
   for (let k = 0; k < 5; k++) {
@@ -74,6 +77,7 @@ function fieldCands(f, locHist) {
   };
   const one = async (d) => {
     const code = d.name.replace(/^sensecap_s?2120_/i, "");
+    if (ONLY && !ONLY.includes(code.toLowerCase())) return;
     try {
       const fl = fOf.get(d.id) || [];
       if (!fl.length) { console.log(P + code + "|χωρίς αγρό"); return; }
@@ -115,7 +119,9 @@ function fieldCands(f, locHist) {
       console.log(P + [code, "ΕΝΕΡΓΗ " + verdict, "αγροί " + fl.map((f) => f.name).join(" + "), "ώρες " + S.size,
         "διαφορά " + r1(act && act.d) + " hPa", "υψόμετρο_θέσης " + r0(act && act.zom) + " m", "υψόμετρο_από_πίεση " + r0(act && act.zst) + " m"].join("|"));
       res.sort((a, b) => Math.abs(a.d) - Math.abs(b.d));
+      let nb = 0;
       for (const r of res) {
+        if (!r.c.own && ++nb > TOP) continue;
         console.log(P + "  " + [code, r.c.own ? "ΔΙΚΗ" : "ΓΕΙΤ", r.c.active ? "ΕΝΕΡΓΗ" : "", r.c.who, r.c.src.join("+"), r.c.lat + "," + r.c.lon,
           act ? r1(km(act.c, r.c)) + " km" : "", "Δp " + r1(r.d), "σ " + r1(r.s), "z_θέσης " + r0(r.zom), "z_πίεσης " + r0(r.zst)].join("|"));
       }
