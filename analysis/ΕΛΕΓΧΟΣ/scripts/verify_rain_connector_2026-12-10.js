@@ -5,7 +5,7 @@ const crypto = require("crypto");
 const RAW = "https://raw.githubusercontent.com/maccHeraklion/sag-macc/main/payload_parsers/sensecap_s210_parser.js";
 const sha = (s) => crypto.createHash("sha256").update(s).digest("hex").slice(0, 12);
 (async () => {
-  const r = await fetch(API + `/connector/67adaf5b36089a000a16aa5a?fields=["payload_decoder","name","updated_at"]`, { headers: { Authorization: TOKEN } });
+  const r = await fetch(API + `/integration/connector/67adaf5b36089a000a16aa5a?fields=["payload_decoder","name","updated_at"]`, { headers: { Authorization: TOKEN } });
   const j = await r.json().catch(() => ({})); if (!j.status) return console.log(P + "σφάλμα " + JSON.stringify(j.message || j).slice(0, 150));
   const c = j.result; let code = String(c.payload_decoder || "");
   if (code && !/[;{}()]/.test(code.slice(0, 200))) code = Buffer.from(code, "base64").toString("utf8");
