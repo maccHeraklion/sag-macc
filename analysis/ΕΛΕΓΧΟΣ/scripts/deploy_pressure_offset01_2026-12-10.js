@@ -15,7 +15,7 @@ try { const sc = JSON.parse(process.env.T_ANALYSIS_DATA || "null"); const o = Ar
 const TASKS = [   // expectLiveBefore: δημόσιο SC-0023 · Cretaweather του git πριν το d4be461 · stationHealth v1.1
   { kind: "file", target: "html_files/sag-changelog.json", path: "changelog/system_changelog.json", eol: "lf", contentType: "application/json",
     sha256: "088308a756cbd54e0b0ff20159d03c9f9f539ce005d4868524003ab63d753195", expectLiveBefore: "62ec6fbee3f8351317a6db710d4b1790dfb13fe4dc0e147c39254bfeb89fc7c4" },
-  { kind: "file", target: "storage/weatherStation/weather-dashboard.js", path: "custom_html_files/weatherStation/weather-dashboard.js", eol: "lf", contentType: "application/javascript",
+  { kind: "file", target: "storage/weatherStation/weather-dashboard.js", path: "custom_html_files/weatherStation/weather-dashboard.js", eol: "lf", contentType: "text/javascript",
     sha256: "0956e14e600ef2073d55525e545f8c483b7100277c48675673e99cabe53825cf", expectLiveBefore: "dcdcab7e7b0ce6d66857c93dffeb071c92a28f857c0cd6ed87a9633895235134" },
   { kind: "analysis", id: "6b0a07adb7ab66000c5c2404", path: "analysis/stationHealth.js", eol: "lf", language: "node",
     sha256: "3887c9f17c2840d30ac983591cabeb92c1c82127ffd63a7e61b9c6ba64957f7f", expectLiveBefore: "ce7a2274ec4587d43cefd320bd5e98b3c86df725788a37a4d4f392e0f45f5a96" },
