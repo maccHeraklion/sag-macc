@@ -321,7 +321,7 @@ const seg=(key,opts,page)=>`<div class="seg">${opts.map(([v,n])=>`<button class=
 const prog=n=>`<div class="prog" title="${n>=7?'Ολοκληρώθηκε':'Επόμενο: '+STEPS[n]}">${STEPS.map((s,i)=>`<i class="${i<n?'d':i===n?'c':''}"></i>`).join('')}</div>`;
 /* ══════════ ΜΕΝΟΥ ══════════ */
 const IC={dash:'<path d="M3 13h8V3H3zM13 21h8V11h-8zM3 21h8v-6H3zM13 3v6h8V3z"/>',pipe:'<path d="M3 5h18M6 12h12M10 19h4"/>',cust:'<circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M17 11a3 3 0 1 0 0-6M22 21c0-3-2-5-5-5.5"/>',part:'<path d="M8 12l3 3 5-6M3 12a9 9 0 1 0 18 0 9 9 0 0 0-18 0"/>',act:'<path d="M12 8v4l3 2"/><circle cx="12" cy="12" r="9"/>',off:'<path d="M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6"/>',sub:'<path d="M4 12a8 8 0 0 1 14-5l2 2M20 12a8 8 0 0 1-14 5l-2-2M20 4v5h-5M4 20v-5h5"/>',inv:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h3"/>',inst:'<path d="M12 21s-7-6.5-7-12a7 7 0 0 1 14 0c0 5.5-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/>',cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',supp:'<path d="M3 7h11v10H3zM14 10h4l3 3v4h-7M7 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM17 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"/>',po:'<path d="M6 2h12v20l-3-2-3 2-3-2-3 2zM9 7h6M9 11h6M9 15h4"/>',bill:'<path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2zM9 8h6M9 12h6"/>',stock:'<path d="M21 8 12 3 3 8v8l9 5 9-5zM3 8l9 5 9-5M12 13v8"/>',unit:'<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h5"/>',mov:'<path d="M4 7h14l-3-3M20 17H6l3 3"/>',tick:'<path d="M4 4h16v12H8l-4 4z"/>',fin:'<path d="M3 3v18h18M7 15l4-4 3 3 5-6"/>',rep:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',cat:'<path d="M4 6h16M4 12h16M4 18h10"/>',gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>',fleet:'<path d="M3 17l6-6 4 4 8-8M15 7h6v6"/>'};
-const NAV=[['Επισκόπηση',[['dash','Πίνακας ελέγχου','dash']]],['CRM',[['pipeline','Ευκαιρίες','pipe'],['customers','Πελάτες','cust'],['partners','Συνεργάτες & μεταπωλητές','part'],['activities','Δραστηριότητες','act']]],['Πωλήσεις',[['offers','Προσφορές','off'],['subs','Συνδρομές','sub'],['invoices','Παραστατικά πωλήσεων','inv']]],['Υλοποίηση',[['installs','Εγκαταστάσεις','inst'],['calendar','Πρόγραμμα τεχνικών','cal'],['tickets','Αιτήματα & RMA','tick'],['fleet','Εποπτεία στόλου','fleet']]],['Αγορές',[['suppliers','Προμηθευτές','supp'],['pos','Παραγγελίες αγοράς','po'],['bills','Τιμολόγια προμηθευτών','bill']]],['Αποθήκη',[['stock','Απόθεμα','stock'],['units','Μονάδες & ιχνηλάτηση','unit'],['moves','Κινήσεις','mov']]],['Οικονομικά',[['finance','Απαιτήσεις, υποχρεώσεις, ταμείο','fin'],['reports','Αναφορές','rep']]],['Ρυθμίσεις',[['catalog','Πακέτα & υπηρεσίες','cat'],['equipment','Εξοπλισμός','unit'],['settings','Τιμοκατάλογοι, ρόλοι, TagoIO','gear']]]];
+const NAV=[['Επισκόπηση',[['dash','Πίνακας ελέγχου','dash']]],['CRM',[['pipeline','Ευκαιρίες','pipe'],['customers','Πελάτες','cust'],['partners','Συνεργάτες & μεταπωλητές','part'],['activities','Δραστηριότητες','act']]],['Πωλήσεις',[['offers','Προσφορές','off'],['subs','Συνδρομές','sub'],['invoices','Παραστατικά πωλήσεων','inv']]],['Υλοποίηση',[['installs','Εγκαταστάσεις','inst'],['calendar','Πρόγραμμα τεχνικών','cal'],['tickets','Αιτήματα & RMA','tick'],['fleet','Εποπτεία στόλου','fleet'],['gateways','Πύλες δικτύου','fleet']]],['Αγορές',[['suppliers','Προμηθευτές','supp'],['pos','Παραγγελίες αγοράς','po'],['bills','Τιμολόγια προμηθευτών','bill']]],['Αποθήκη',[['stock','Απόθεμα','stock'],['units','Μονάδες & ιχνηλάτηση','unit'],['moves','Κινήσεις','mov']]],['Οικονομικά',[['finance','Απαιτήσεις, υποχρεώσεις, ταμείο','fin'],['reports','Αναφορές','rep']]],['Ρυθμίσεις',[['catalog','Πακέτα & υπηρεσίες','cat'],['equipment','Εξοπλισμός','unit'],['settings','Τιμοκατάλογοι, ρόλοι, TagoIO','gear']]]];
 function counts(){return{pipeline:LEADS.filter(l=>l.stage!=='Κερδήθηκε').length,invoices:overdue().length,installs:INST.filter(x=>x.step<7).length,tickets:TICK.filter(t=>t.st!=='Κλειστό').length,stock:lowStock().length,bills:billOpen().filter(x=>x.open>0.5&&days(x.due)<0).length,calendar:VISITS.filter(v=>days(v.d)>=0&&days(v.d)<=7).length}}
 const ALERT={invoices:1,stock:1,tickets:1,bills:1};
 function side(){const c=counts();$('#side').innerHTML=`<div class="brand"><div class="logo">SAG</div><div><b>Smart AgroGenius</b><small>ERP · CRM · MACC</small></div></div>`+navView().map(([g,items])=>`<div class="grp">${g}</div>`+items.map(([k,n,ic])=>`<button class="nav ${ST.page===k?'on':''}" onclick="go('${k}')" title="${n}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${IC[ic]}</svg><span class="lbl">${n}</span>${c[k]?`<span class="cnt ${ALERT[k]?'alert':''}">${c[k]}</span>`:''}</button>`).join('')).join('')}
@@ -553,6 +553,7 @@ const shText=sh=>(sh||[]).map(([t,o,x])=>`${esc(t)} → χρεώνεται στ�
 function banner(){const d=$('.demo');if(!d)return;if(!LIVEF){if(LIVE)d.textContent='Ζωντανός τιμοκατάλογος ('+LIVE.n+' είδη) · πλασματικές συναλλαγές';return}
  d.title='Ζωντανά: '+LIVEF.c+' πελάτες · '+LIVEF.f+' εγκαταστάσεις'+(LIVEF.d?' ('+LIVEF.d+' με όλα τα όργανα και σε άλλη εγγραφή)':'')+(LIVEF.t?' · '+LIVEF.t+' δοκιμαστικές':'')+(LIVEW?' · αποθήκη '+LIVEW.free+' ελεύθερα':'')+(LIVE?' · τιμοκατάλογος '+LIVE.n+' είδη':'')+(typeof REG!=='undefined'&&REG?' · μητρώο '+regAll().length+' καρτέλες':'');d.textContent='● Ζωντανά · '+LIVEF.c+' πελάτες · '+LIVEF.f+' εγκαταστάσεις'+(LIVEW?' · '+LIVEW.free+' ελεύθερα στην αποθήκη':'')}
 function readFleet(src){
+ readGw(src);
  for(const r of findAll(src,'fleet_field')){let t={};try{t=JSON.parse(r.metadata.text||'{}')}catch(e){}if(!t.i)continue;const tm=String(r.time||'');if(!FL[t.i]||tm>=FL[t.i].tm)FL[t.i]={tm,sev:+r.metadata.severity||0,grp:String(r.group||''),st:String(r.metadata.state||''),f:String(t.f||''),g:Array.isArray(t.g)?t.g:[],nd:Array.isArray(t.d)?t.d.length:0}}
  const sums=findAll(src,'subs_summary');if(!sums.length)return;
  const sm=sums.sort((a,b)=>String(b.group||b.time||'').localeCompare(String(a.group||a.time||'')))[0],np=(sm.metadata||{}).parts||0;
@@ -606,7 +607,7 @@ function applyStock(){if(!LASTW)return;
    όταν αποκτήσουν αποθήκευση. Οι πελάτες έρχονται από το Entity «ERP · Πελάτες» (στιγμιότυπο `erp_customers`) και κάθε
    αλλαγή στέλνεται ως εντολή `erp_cmd` → analysis erpRegistry (έλεγχος, ιστορικό) → απάντηση `erp_cmd_result`. */
 const IN_TAGO = !!(window.TagoIO && window.parent !== window);
-const NAV_LIVE = new Set(['dash', 'customers', 'subs', 'installs', 'fleet', 'stock', 'units', 'catalog', 'equipment']);
+const NAV_LIVE = new Set(['dash', 'customers', 'subs', 'installs', 'fleet', 'gateways', 'stock', 'units', 'catalog', 'equipment']);
 function navView() { return IN_TAGO ? NAV.map(([g, items]) => [g, items.filter(([k]) => NAV_LIVE.has(k))]).filter(([g, it]) => it.length) : NAV; }
 let REG = null, ACTOR = 'γραφείο', REG_T = '';
 const PENDING = {};
@@ -879,6 +880,72 @@ PAGES.units = function () {
       `<button class="btn" onclick="openWhBoard()">Αποθήκη · Επισκόπηση ↗</button>`) +
     `<div class="toolbar">${seg('us', [['', 'Όλες'], ['free', 'Στην αποθήκη (' + n('free') + ')'], ['field', 'Σε αγρό · παλιά ετικέτα (' + n('field') + ')'], ['odd', 'Εκπέμπουν (' + n('odd') + ')'], ['off', 'Ανενεργές (' + n('off') + ')']], 'units')}${kf ? `<span class="b info">${esc(prod(kf).n)} <a href="#" onclick="ST.f.uk='';go('units');return false">✕</a></span>` : ''}<span class="sp"></span><span class="sub">${L.length} μονάδες</span></div>
      <div class="card">${tbl(['Συσκευή', 'Είδος', 'Καταχώρηση', 'Τελευταίο σήμα', 'Κατάσταση', 'Θέση'], L.map(u => `<tr class="c" onclick="dUnit('${u.sn}')"><td class="mono">${esc(u.nm)}</td><td>${prod(u.k).n}<div class="sub">${skuT(u.k)}</div></td><td>${fd(u.rec)}</td><td>${u.last ? new Date(u.last).toLocaleString('el-GR', { hour12: false, day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '<span class="sub">ποτέ</span>'}</td><td>${b(...U_ST(u))}</td><td>${u.loc || '—'}</td></tr>`), 'Καμία μονάδα σε αυτή την κατηγορία')}</div>`;
+};
+
+/* ── Εγκαταστάσεις / Εποπτεία / Πύλες (T-ERP-OPS-01, 14/12, Κώστας, Βήμα 5): μέσα στο TagoIO μόνο ό,τι έχει πηγή.
+   Εγκαταστάσεις = subs_chunk (όργανα ανά εγκατάσταση) + fleet_field (υγεία, αιτία). Πύλες = gateway_row / gateway_summary
+   (ίδια πηγή με την «Εποπτεία Συστήματος» → Πύλες). Μόνο προβολή· ο πλήρης χάρτης μένει στην «Εποπτεία Συστήματος». ── */
+const OPS_BOARD = 'https://smart-agrogenius.tago.run/dashboards/6a988679239762000cdc97b9';
+function openOpsBoard() {
+  let w = null; try { w = window.open(OPS_BOARD, '_blank', 'noopener'); } catch (e) { /* μπλοκαρισμένο */ }
+  toast(w === null ? 'Ανοίξτε την «Εποπτεία Συστήματος» από το μενού Διαχείριση' : 'Η «Εποπτεία Συστήματος» άνοιξε σε νέα καρτέλα');
+}
+let GW = null;
+function readGw(src) {
+  const sums = findAll(src, 'gateway_summary'); if (!sums.length) return;
+  const sm = sums.sort((a, b) => String(b.time || '').localeCompare(String(a.time || '')))[0];
+  if (GW && String(GW.tm) > String(sm.time || '')) return;
+  const rows = findAll(src, 'gateway_row').filter(r => String(r.group) === String(sm.group));
+  if (!rows.length && GW && GW.grp === String(sm.group)) return;
+  GW = { tm: String(sm.time || ''), grp: String(sm.group), sum: sm.metadata || {}, rows: rows.map(r => ({ id: String(r.value || ''), ...(r.metadata || {}) })) };
+}
+const FL_ST = ['ΕΝΤΑΞΕΙ', 'ΓΡΑΦΕΙΟ', 'ΕΛΕΓΧΟΣ', 'ΕΠΙΣΚΕΨΗ'], FL_TONE = { 3: 'bad', 2: 'warn', 1: 'info', 0: 'ok' };
+function flLevel(x) { const k = String(x.st || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().trim(); const i = FL_ST.indexOf(k); return i >= 0 ? i : Math.min(Math.max(x.sev | 0, 0), 3); }
+function flCurrent() { const all = Object.entries(FL).map(([k, v]) => ({ k, ...v })); if (!all.length) return []; const last = all.reduce((a, b) => b.tm > a.tm ? b : a); return all.filter(x => x.grp === last.grp).map(x => ({ ...x, lv: flLevel(x) })); }
+const flOf = x => flCurrent().find(f => f.k === String(x.id).slice(-6));
+const instOfFl = k => INST.find(x => String(x.id).slice(-6) === k);
+const nUnits = x => (x.sg || []).reduce((s, r) => s + (+r[1] || 0), 0);
+const _installsDemo = PAGES.installs;
+PAGES.installs = function () {
+  if (!IN_TAGO) return _installsDemo();
+  if (!INST.length) return ph('Υλοποίηση', 'Εγκαταστάσεις', 'Φόρτωση…') + '<div class="card"><div class="empty">Περιμένω τις εγκαταστάσεις από το TagoIO…</div></div>';
+  const fc = ST.f.ic || '', fh = ST.f.ih || '', all = INST.filter(x => !x.tst);
+  const lv = x => { const f = flOf(x); return f ? f.lv : -1; };
+  const L = all.filter(x => (!fc || x.cat === fc) && (fh === '' || String(lv(x)) === fh)).sort((a, b) => lv(b) - lv(a) || String(a.n).localeCompare(String(b.n), 'el'));
+  const hn = k => all.filter(x => (!fc || x.cat === fc) && lv(x) === k).length;
+  return ph('Υλοποίηση', 'Εγκαταστάσεις', 'Ζωντανά από το TagoIO: κάθε αγρός-εγκατάσταση με τα όργανά του, την υγεία από τον πίνακα στόλου και τη συνδρομή. Νέα εγκατάσταση γίνεται όπως πάντα από τη δημιουργία αγρού.',
+      `<button class="btn" onclick="openOpsBoard()">Εποπτεία Συστήματος ↗</button>`) +
+    `<div class="grid gauto" style="margin-bottom:14px">${Object.keys(CAT).map(k => `<div class="card kpi" style="cursor:pointer;${fc === k ? 'outline:2px solid var(--acc)' : ''}" onclick="ST.f.ic=ST.f.ic==='${k}'?'':'${k}';go('installs')"><div class="l">${catT(k)}</div><div class="v">${all.filter(x => x.cat === k).length}</div></div>`).join('')}</div>
+     <div class="toolbar">${seg('ih', [['', 'Όλες'], ['3', 'Επίσκεψη (' + hn(3) + ')'], ['2', 'Έλεγχος (' + hn(2) + ')'], ['1', 'Γραφείο (' + hn(1) + ')'], ['0', 'Εντάξει (' + hn(0) + ')']], 'installs')}<span class="sp"></span><span class="sub">${L.length} εγκαταστάσεις</span></div>
+     <div class="card">${tbl(['Εγκατάσταση', 'Περίπτωση', 'Πελάτης', '#Όργανα', 'Υγεία', 'Αιτία', 'Συνδρομή'], L.map(x => { const f = flOf(x); return `<tr class="c" onclick="dInst('${x.id}')"><td><b>${esc(x.n)}</b>${x.dup ? '<div class="sub">πιθανή διπλοεγγραφή</div>' : ''}</td><td>${catT(x.cat)}</td><td>${esc(cust(x.c).n)}</td><td class="num">${nUnits(x) || '·'}</td><td>${f ? `<span class="b ${FL_TONE[f.lv]}">${esc(f.st || FL_ST[f.lv])}</span>` : '<span class="sub">—</span>'}</td><td class="sub">${f && f.g.length ? esc(f.g.slice(0, 2).join(' · ')) : ''}</td><td>${b(...subSt(x))}</td></tr>`; }), 'Καμία εγκατάσταση σε αυτή την επιλογή')}</div>`;
+};
+const _fleetDemo = PAGES.fleet;
+PAGES.fleet = function () {
+  const cur = flCurrent();
+  if (!IN_TAGO || !cur.length) return _fleetDemo();
+  const n = [0, 1, 2, 3].map(k => cur.filter(x => x.lv === k).length), fh = ST.f.fh || '';
+  const last = cur.reduce((a, b) => b.tm > a.tm ? b : a), when = last.tm ? new Date(last.tm).toLocaleString('el-GR', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—';
+  const L = cur.filter(x => fh === '' ? x.lv > 0 : String(x.lv) === fh).sort((a, b) => b.lv - a.lv || String(a.f).localeCompare(String(b.f), 'el'));
+  return ph('Υλοποίηση', 'Εποπτεία στόλου', 'Ζωντανά από τον πίνακα στόλου του πυρήνα (κάθε ώρα). Κλικ σε γραμμή → η εγκατάσταση. Χάρτης και πλήρης εικόνα στην «Εποπτεία Συστήματος».',
+      `<button class="btn" onclick="openOpsBoard()">Εποπτεία Συστήματος ↗</button>`) +
+    `<div class="grid g4">${kpi('Επίσκεψη', n[3], 'σιωπηλά όργανα ή βλάβες', 'bad')}${kpi('Έλεγχος', n[2], '', 'warn')}${kpi('Γραφείο', n[1], 'ελλείψεις ρύθμισης')}${kpi('Εντάξει', n[0], '', 'ok')}</div>
+     <div class="alert info" style="margin-top:14px">Τελευταίος έλεγχος ${esc(when)} · ${cur.length} εγκαταστάσεις.</div>
+     <div class="toolbar" style="margin-top:14px">${seg('fh', [['', 'Θέλουν ενέργεια (' + (n[1] + n[2] + n[3]) + ')'], ['3', 'Επίσκεψη'], ['2', 'Έλεγχος'], ['1', 'Γραφείο'], ['0', 'Εντάξει']], 'fleet')}</div>
+     <div class="card">${tbl(['Εγκατάσταση', 'Πελάτης', 'Κατάσταση', '#Όργανα', 'Αιτία'], L.map(x => { const i = instOfFl(x.k); return `<tr${i ? ` class="c" onclick="dInst('${i.id}')"` : ''}><td>${esc(x.f || '—')}</td><td>${i ? esc(cust(i.c).n) : '<span class="sub">—</span>'}</td><td><span class="b ${FL_TONE[x.lv] || ''}">${esc(x.st || FL_ST[x.lv])}</span></td><td class="num">${x.nd}</td><td>${esc(x.g.slice(0, 2).join(' · ') || '—')}</td></tr>`; }), 'Καμία εγκατάσταση σε αυτή την κατάσταση')}</div>`;
+};
+const GW_ST = { green: ['Λειτουργεί', 'ok'], orange: ['Αραιός μάρτυρας', 'warn'], red: ['Χωρίς πρόσφατο μάρτυρα', 'bad'] };
+const gwSt = r => GW_ST[r.color] || [r.state || '—', ''];
+const gwAge = h => h == null || isNaN(+h) ? '—' : +h < 1 ? Math.round(+h * 60) + '′' : +h < 48 ? Math.round(+h) + ' ώρ.' : Math.round(+h / 24) + ' ημ.';
+PAGES.gateways = function () {
+  if (!GW) return ph('Υλοποίηση', 'Πύλες δικτύου', IN_TAGO ? 'Φόρτωση…' : '') + `<div class="card"><div class="empty">${IN_TAGO ? 'Περιμένω την εικόνα των πυλών από το TagoIO…' : 'Οι πύλες φαίνονται μόνο μέσα στο TagoIO (ζωντανά δεδομένα).'}</div></div>`;
+  const S = GW.sum, f = ST.f.gw || '', rows = GW.rows.filter(r => !f || r.color === f).sort((a, b) => ['red', 'orange', 'green'].indexOf(a.color) - ['red', 'orange', 'green'].indexOf(b.color) || (+b.age_h || 0) - (+a.age_h || 0));
+  const when = GW.tm ? new Date(GW.tm).toLocaleString('el-GR', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—';
+  return ph('Υλοποίηση', 'Πύλες δικτύου', 'Ζωντανά, όπως στην «Εποπτεία Συστήματος» → Πύλες. Μια πύλη φαίνεται μόνο όταν περνά από αυτήν αισθητήρας που αναφέρει ποια πύλη τον παρέλαβε· όσες δεν φαίνονται είναι άγνωστες, όχι χαλασμένες.',
+      `<button class="btn" onclick="openOpsBoard()">Εποπτεία Συστήματος ↗</button>`) +
+    `<div class="grid g4">${kpi('Λειτουργούν', S.alive ?? '—', 'με απόδειξη ζωής', 'ok')}${kpi('Αραιός μάρτυρας', S.suspect ?? '—', '', S.suspect ? 'warn' : '')}${kpi('Χωρίς πρόσφατο μάρτυρα', S.dead ?? '—', 'να ελεγχθούν', S.dead ? 'bad' : '')}${kpi('Αισθητήρες που αναφέρουν πύλη', (S.sensors_seen ?? '—') + ' / ' + (S.sensors_total ?? '—'))}</div>
+     <div class="alert info" style="margin-top:14px">Τελευταίος έλεγχος ${esc(when)} · ${GW.rows.length} ορατές πύλες.</div>
+     <div class="toolbar" style="margin-top:14px">${seg('gw', [['', 'Όλες'], ['red', 'Χωρίς μάρτυρα'], ['orange', 'Αραιός μάρτυρας'], ['green', 'Λειτουργούν']], 'gateways')}</div>
+     <div class="card">${tbl(['Πύλη', 'Κατάσταση', 'Τελευταίος μάρτυρας', '#Αισθητήρες', 'Εξυπηρετεί'], rows.map(r => `<tr><td class="mono">${esc(r.id)}${r.location ? `<div class="sub">${(+r.location.lat).toFixed(4)}, ${(+r.location.lng).toFixed(4)}</div>` : ''}</td><td>${b(...gwSt(r))}</td><td>πριν ${gwAge(r.age_h)}</td><td class="num">${r.sensors ?? '·'}</td><td>${(r.fields || []).map(x => esc(x.f) + (x.silent && x.silent.length ? ` <span class="sub bad">(${x.silent.length} σιωπηλά)</span>` : '')).join('<br>') || '—'}</td></tr>`), 'Καμία πύλη σε αυτή την κατάσταση')}</div>`;
 };
 
 const _dashDemo = PAGES.dash;
