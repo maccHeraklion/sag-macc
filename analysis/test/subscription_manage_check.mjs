@@ -328,4 +328,55 @@ t("ανανέωση: χρήστες για ειδοποίηση = πελάτες
   assert.deepEqual(M.fieldCustomerUsers({ ...field(), tags: paused.fieldTags }, { ...dash(), tags: paused.dashboardTags }, users).map((u) => u.id), ["u1"]);
 });
 
+// ── Έγγραφα πελάτη + λήξη πελάτη (14/12) ──
+const C = "6af3132373474a000c4d64f1";
+const form = (extra = {}) => [
+  { id: "r1", variable: "doc_type", value: "Τιμολόγιο", device: C, group: "g1" },
+  { id: "r2", variable: "doc_date", value: "2026-12-14T10:00:00.000Z", device: C, group: "g1" },
+  { id: "r3", variable: "doc_amount", value: 120.5, device: C, group: "g1" },
+  { id: "r4", variable: "doc_note", value: "κατάθεση Πειραιώς", device: C, group: "g1" },
+  { id: "r5", variable: "doc_file", value: "Τιμολόγιο 12-2026.pdf", device: C, group: "g1",
+    metadata: { file: { path: "subscription_docs/incoming/Τιμολόγιο 12-2026.pdf", url: "https://api.tago.io/file/67934c48e8e573000ae5964b/subscription_docs/incoming/x.pdf", md5: "m" } } },
+  ...(extra.rows || []),
+].map((r) => (extra.patch && extra.patch[r.variable] ? { ...r, ...extra.patch[r.variable] } : r));
+t("έγγραφο: σωστή υποβολή", () => {
+  const p = M.planDoc(form());
+  assert.equal(p.error, undefined);
+  assert.equal(p.device, C);
+  assert.equal(p.type, "Τιμολόγιο");
+  assert.equal(p.date, "14/12/2026");
+  assert.equal(p.amount, 120.5);
+  assert.equal(p.from, "subscription_docs/incoming/Τιμολόγιο 12-2026.pdf");
+  assert.equal(p.name, "Τιμολόγιο_12-2026.pdf");
+  assert.equal(p.ids.doc_file, "r5");
+});
+t("έγγραφο: χωρίς ποσό επιτρέπεται, path από url", () => {
+  const p = M.planDoc(form({ patch: { doc_amount: { value: "" }, doc_file: { metadata: { file: { url: "https://api.tago.io/file/67934c48e8e573000ae5964b/subscription_docs/incoming/a%20b.pdf" } } } } }));
+  assert.equal(p.amount, "");
+  assert.equal(p.from, "subscription_docs/incoming/a b.pdf");
+});
+t("έγγραφο: άρνηση σε λάθος τύπο / ποσό / αρχείο / πελάτη", () => {
+  assert.ok(M.planDoc(form({ patch: { doc_type: { value: "Κάτι" } } })).error);
+  assert.ok(M.planDoc(form({ patch: { doc_amount: { value: "δέκα" } } })).error);
+  assert.ok(M.planDoc(form({ patch: { doc_file: { metadata: {} } } })).error);
+  assert.ok(M.planDoc(form().filter((r) => r.variable !== "doc_file")).error);
+  assert.ok(M.planDoc(form().map((r) => ({ ...r, device: "../x" }))).error);
+});
+t("έγγραφο: όνομα αρχείου χωρίς διαδρομή ή επικίνδυνα σύμβολα", () => {
+  assert.equal(M.safeName("../../etc/passwd"), "passwd");
+  assert.equal(M.safeName("Απόδειξη <κατάθεσης>?.PDF"), "Απόδειξη_κατάθεσης_.pdf");
+  assert.equal(M.safeName(".hidden"), "hidden");
+});
+t("λήξη πελάτη: κείμενο", () => {
+  const T = "2026-12-14";
+  assert.equal(M.clientUntilText([], T), "χωρίς αγρό");
+  assert.equal(M.clientUntilText(["2027-11-24"], T), "24/11/2027");
+  assert.equal(M.clientUntilText(["2027-11-24", "2027-11-24"], T), "24/11/2027 (2 αγροί)");
+  assert.equal(M.clientUntilText(["2027-11-24", "2027-04-16"], T), "16/04/2027 έως 24/11/2027 (2 αγροί)");
+  assert.equal(M.clientUntilText(["2026-11-10"], T), "10/11/2026 — έληξε");
+  assert.equal(M.clientUntilText(["2026-11-10", "2027-01-01"], T), "10/11/2026 έως 01/01/2027 (2 αγροί) — κάποιοι έληξαν");
+  assert.equal(M.clientUntilText(["", "2027-01-01"], T), "01/01/2027 (2 αγροί) · αγροί χωρίς ημερομηνία");
+  assert.equal(M.clientUntilText([""], T), "χωρίς ημερομηνία λήξης");
+});
+
 console.log(`\n${n}/${n} OK`);

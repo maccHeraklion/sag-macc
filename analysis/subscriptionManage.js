@@ -35,6 +35,12 @@
 // για τις ειδοποιήσεις), και αν ο αγρός είναι σε παύση/διακοπή κάνει και επαναφορά. Προαιρετικά στέλνει ειδοποίηση
 // TagoRUN στους χρήστες του αγρού. Η τιμή καταλόγου (subscriptionCost) δεν αλλάζει.
 //
+// ΕΓΓΡΑΦΑ ΠΕΛΑΤΗ (14/12/2026, αίτημα Κώστα): στο dashboard «Καρτέλα Πελάτη» (blueprint ανά πελάτη) ο υπεύθυνος ανεβάζει
+// προσφορά / τιμολόγιο / αποδεικτικό κατάθεσης με φόρμα TagoIO. Η φόρμα γράφει doc_type, doc_date, doc_amount, doc_note,
+// doc_file στη συσκευή του πελάτη και τρέχει αυτό το script, που μεταφέρει το αρχείο σε φάκελο με τυχαίο όνομα
+// (subscription_docs/<πελάτης>/<32 hex>/…) ώστε ο σύνδεσμος να μη μαντεύεται, και βάζει τον σύνδεσμο στη γραμμή doc_file.
+// Επίσης γράφει στην ετικέτα subscriptionUntil κάθε πελάτη πότε λήγει η συνδρομή του (από τους αγρούς του)· μόνο εμφάνιση.
+//
 // ΑΠΑΙΤΕΙ την πολιτική «[Analysis] SAG subscriptionManage». Χωρίς αυτήν το script αποτυγχάνει με Authorization Denied.
 
 const TOKEN = process.env.T_ANALYSIS_TOKEN;
@@ -470,6 +476,78 @@ function buildItems(clients, fields, dashboards, users, typeById) {
   return [...cItems, ...fItems];
 }
 
+/* ═══ ΕΓΓΡΑΦΑ ΠΕΛΑΤΗ + ΛΗΞΗ ΠΕΛΑΤΗ (14/12) ═══ */
+
+const PROFILE = "67934c48e8e573000ae5964b";
+const DOCS_DIR = "subscription_docs";
+const DOC_TYPES = ["Προσφορά", "Τιμολόγιο", "Αποδεικτικό κατάθεσης", "Άλλο"];
+
+/* «YYYY-MM-DD…» ή χρόνος → «ΗΗ/ΜΜ/ΕΕΕΕ» σε ημέρα Ελλάδας. */
+function fmtDay(raw) {
+  const s = String(raw || "").trim();
+  if (!s) return "";
+  const d = /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : (isNaN(Date.parse(s)) ? "" : todayAthens(new Date(s)));
+  return d ? d.split("-").reverse().join("/") : "";
+}
+
+/* Όνομα αρχείου χωρίς επικίνδυνους χαρακτήρες· κρατά ελληνικά, λατινικά, αριθμούς, . _ - */
+function safeName(name) {
+  const base = String(name || "").split(/[\\/]/).pop().normalize("NFC");
+  const clean = base.replace(/[^\p{L}\p{N}._-]+/gu, "_").replace(/_+/g, "_").replace(/^[._]+/, "");
+  const m = clean.match(/^(.*?)(\.[\p{L}\p{N}]{1,6})?$/u);
+  const stem = (m[1] || "arxeio").slice(0, 70), ext = (m[2] || "").toLowerCase();
+  return stem + ext;
+}
+
+/* Διαδρομή αρχείου μέσα στα Files από path ή url της φόρμας: «a/b/c.pdf» (χωρίς αρχικό /, χωρίς profile). */
+function filesPath(meta) {
+  const f = (meta && meta.file) || {};
+  let p = String(f.path || "");
+  if (!p && f.url) { try { p = decodeURIComponent(new URL(f.url).pathname); } catch (_) { p = ""; } }
+  p = p.replace(/^\/+/, "").replace(/^file\//, "");
+  if (p.startsWith(PROFILE + "/")) p = p.slice(PROFILE.length + 1);
+  return p;
+}
+
+/* Οι γραμμές μιας υποβολής της φόρμας εγγράφου → τι θα γίνει, ή { error }. Καθαρή συνάρτηση. */
+function planDoc(rows) {
+  const by = {};
+  for (const r of rows || []) if (r && r.variable) by[r.variable] = r;
+  const file = by.doc_file;
+  if (!file) return { error: "Δεν βρέθηκε αρχείο." };
+  const device = String(file.device || file.origin || "");
+  if (!/^[0-9a-f]{24}$/.test(device)) return { error: "Δεν βρέθηκε ο πελάτης της φόρμας." };
+  const type = String((by.doc_type && by.doc_type.value) || "").trim();
+  if (!DOC_TYPES.includes(type)) return { error: "Διάλεξε τύπο εγγράφου." };
+  const from = filesPath(file.metadata);
+  if (!from) return { error: "Το αρχείο δεν ανέβηκε· δοκίμασε ξανά." };
+  const name = safeName(file.value || from.split("/").pop());
+  const amountRaw = by.doc_amount ? String(by.doc_amount.value).trim() : "";
+  const amount = amountRaw === "" ? "" : parseAmount(amountRaw);
+  if (amount === null) return { error: "Το ποσό δεν είναι αριθμός." };
+  return {
+    device, group: String(file.group || ""), type, name, from,
+    date: fmtDay(by.doc_date && (by.doc_date.value || (by.doc_date.metadata || {}).start_date)) || fmtDay(new Date().toISOString()),
+    amount, note: String((by.doc_note && by.doc_note.value) || "").trim().slice(0, 300),
+    ids: Object.fromEntries(Object.entries(by).map(([k, r]) => [k, r.id || ""])),
+    fileMeta: file.metadata || {},
+  };
+}
+
+/* Πότε λήγει η συνδρομή του πελάτη, από τις λήξεις των αγρών του. Καθαρή συνάρτηση. */
+function clientUntilText(ends, today = todayAthens()) {
+  const ds = ends.filter(Boolean).sort();
+  if (!ends.length) return "χωρίς αγρό";
+  if (!ds.length) return "χωρίς ημερομηνία λήξης";
+  const a = ds[0], b = ds[ds.length - 1], n = ends.length;
+  let txt = a === b ? fmtDay(a) : `${fmtDay(a)} έως ${fmtDay(b)}`;
+  if (n > 1) txt += ` (${n} αγροί)`;
+  if (b < today) txt += " — έληξε";
+  else if (a < today) txt += " — κάποιοι έληξαν";
+  if (ends.length > ds.length) txt += " · αγροί χωρίς ημερομηνία";
+  return txt;
+}
+
 /* ═══ ΚΛΗΣΕΙΣ ΣΤΟ TAGOIO ═══ */
 
 // ---------- T-READMETER-03 (28/11/2026): μετρητής αναγνώσεων — ΜΟΝΟ καταγραφή, δεν αλλάζει κανένα αποτέλεσμα ----------
@@ -517,6 +595,64 @@ const listDashboards = () => listAll("/dashboard", ["id", "label", "tags"].map((
 const listUsers = () => listAll("/run/users", ["id", "name", "email", "tags"].map((f) => `fields[]=${f}`).join("&"));
 
 const writeOverseer = (rows) => api(`/device/${OVERSEER}/data`, { method: "POST", body: JSON.stringify(rows) });
+
+/* Ετικέτα subscriptionUntil σε κάθε πελάτη: αλλάζει μόνο όταν αλλάζει το κείμενο. */
+async function syncClientUntil(clients, items) {
+  const today = todayAthens();
+  let changed = 0;
+  for (const c of clients) {
+    const ends = items.filter((x) => x.k === "f" && x.c === c.id).map((x) => x.e || "");
+    const txt = clientUntilText(ends, today);
+    if (tagOf(c, "subscriptionUntil") === txt) continue;
+    try {
+      await api(`/device/${c.id}`, { method: "PUT", body: JSON.stringify({ tags: [...withoutKeys(c.tags, ["subscriptionUntil"]), { key: "subscriptionUntil", value: txt }] }) });
+      changed++;
+    } catch (e) { console.log(`ΛΗΞΗ ΠΕΛΑΤΗ|${c.id}|σφάλμα ${String((e && e.message) || e).slice(0, 100)}`); }
+  }
+  if (changed) console.log(`ΛΗΞΗ ΠΕΛΑΤΗ|ενημερώθηκαν ${changed}`);
+}
+
+/* Υποβολή φόρμας εγγράφου από την «Καρτέλα Πελάτη». */
+async function handleDocForm(scope) {
+  const rows = scope.filter((s) => s && /^doc_/.test(String(s.variable || "")));
+  const plan = planDoc(rows);
+  const device = plan.device || String((rows[0] && (rows[0].device || rows[0].origin)) || "");
+  const say = (value, type) => (/^[0-9a-f]{24}$/.test(device)
+    ? api(`/device/${device}/data`, { method: "POST", body: JSON.stringify([{ variable: "doc_validation", value, metadata: { type } }]) }).catch(() => {})
+    : null);
+  if (plan.error) { console.log("ΕΓΓΡΑΦΟ|άρνηση|" + plan.error); await say(plan.error, "danger"); return; }
+
+  const rand = Array.from(globalThis.crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
+  const to = `${DOCS_DIR}/${plan.device}/${rand}/${plan.name}`;
+  try {
+    await api("/files", { method: "PUT", body: JSON.stringify([{ from: "/" + plan.from, to: "/" + to }]) });
+  } catch (e) {
+    console.log("ΕΓΓΡΑΦΟ|μεταφορά απέτυχε|" + plan.from + "|" + ((e && e.message) || e));
+    await say("Το αρχείο ανέβηκε αλλά δεν μεταφέρθηκε. Ειδοποίησε την ομάδα.", "danger");
+    return;
+  }
+  try { await api("/files/permission", { method: "PUT", body: JSON.stringify([{ file: "/" + to, public: true }]) }); } catch (_) { /* είναι ήδη δημόσιο */ }
+  const url = `https://api.tago.io/file/${PROFILE}/` + to.split("/").map(encodeURIComponent).join("/");
+
+  // Ids των γραμμών: από το scope, αλλιώς από την ομάδα της υποβολής.
+  let ids = plan.ids;
+  if (!ids.doc_file && plan.group) {
+    const got = await api(`/device/${plan.device}/data?groups[]=${encodeURIComponent(plan.group)}&qty=10&` + ["doc_file", "doc_type", "doc_date", "doc_amount"].map((v) => `variables[]=${v}`).join("&"));
+    ids = Object.fromEntries((got || []).map((r) => [r.variable, r.id]));
+  }
+  const edits = [];
+  if (ids.doc_file) edits.push({ id: ids.doc_file, value: plan.name, metadata: { ...plan.fileMeta, file: { ...(plan.fileMeta.file || {}), path: to, url }, url, label: plan.name } });
+  if (ids.doc_date) edits.push({ id: ids.doc_date, value: plan.date });
+  if (ids.doc_amount && plan.amount !== "") edits.push({ id: ids.doc_amount, value: Number(plan.amount) });
+  try { if (edits.length) await api(`/device/${plan.device}/data`, { method: "PUT", body: JSON.stringify(edits) }); }
+  catch (e) { console.log("ΕΓΓΡΑΦΟ|σύνδεσμος δεν γράφτηκε|" + ((e && e.message) || e)); }
+
+  const summary = `${plan.type} ${plan.date}${plan.amount !== "" ? " · " + amountText(plan.amount) + " €" : ""}`;
+  console.log(`ΕΓΓΡΑΦΟ|ok|${plan.device}|${summary}|${to}`);
+  await say(`Αποθηκεύτηκε: ${summary} (${plan.name}).`, "success");
+  await writeOverseer([{ variable: "subs_log", value: `doc_add: ${plan.type}`,
+    metadata: { at: new Date().toISOString(), action: "doc_add", client_id: plan.device, doc_type: plan.type, doc_date: plan.date, amount: plan.amount, file: plan.name } }]).catch(() => {});
+}
 
 /* Ποιες βάνες του αγρού είναι ανοιχτές. Επιστρέφει { open: [...], unknown: [...] }. */
 async function valveStatus(field) {
@@ -647,6 +783,7 @@ async function writeSnapshot(force) {
     pricing = pricingOf(all.filter((d) => tagOf(d, "subscriptionConfiguration") === "yes"));
   } catch (e) { console.log("ΧΩΡΙΣ ΤΥΠΟΥΣ/ΤΙΜΕΣ|" + String((e && e.message) || e).slice(0, 120)); }
   const items = buildItems(clients, fields, dashboards, users, typeById);
+  await syncClientUntil(clients, items);
   const hash = hashOf(JSON.stringify([items, pricing]));
 
   let prev = null;
@@ -688,6 +825,12 @@ async function main() {
   if (scope.some((s) => s && s.setup_group_by)) {
     await api(`/dashboard/${BOARD_DASHBOARD}`, { method: "PUT", body: JSON.stringify({ group_by: ["dashboardGroupGeneral", "dashboardGroup"] }) });
     console.log("ΟΜΑΔΟΠΟΙΗΣΗ|ok");
+  }
+
+  if (scope.some((s) => s && s.variable === "doc_file")) {
+    await handleDocForm(scope);
+    console.log("══ ΤΕΛΟΣ ══");
+    return;
   }
 
   const cmd = scope.find((s) => s && s.variable === "subs_command");
@@ -750,6 +893,6 @@ if (require.main === module || process.env.T_ANALYSIS_TOKEN) {
   }).finally(() => { try { console.log(_rmLine()); } catch (_e) { /* μόνο καταγραφή */ } });
 }
 if (typeof module !== "undefined") {
-  module.exports = { planRenew, addMonths, renewBase, endTagValue, athensOffset, parseAmount, todayAthens, fieldCustomerUsers, parseEnd, controllersOf, planAction, renewTags, chunkBySize, buildItems, customerAccess, tagOf,
+  module.exports = { planDoc, safeName, filesPath, fmtDay, clientUntilText, DOC_TYPES, planRenew, addMonths, renewBase, endTagValue, athensOffset, parseAmount, todayAthens, fieldCustomerUsers, parseEnd, controllersOf, planAction, renewTags, chunkBySize, buildItems, customerAccess, tagOf,
     siteClassOf, signalsOf, sharedOf, billingOwners, deviceIdsOf, tierOf, pricingOf, SIGNALS, TIERS, BILLING_PAYS, BILLING_TEST };
 }
