@@ -526,6 +526,25 @@
       ],
       "user_action_el": "Ερευνητές: για τιμές barometric_pressure_hpa πριν από τις 10/12/2026 10:16 UTC αφαιρέστε 5,5 hPa ώστε η σειρά να είναι ενιαία. Παραγωγοί: καμία ενέργεια (η πίεση δεν μπαίνει σε υπολογισμούς άρδευσης ή ασθενειών).",
       "source": "T-PRESSURE-OFF-01 · connector 67adaf5b (γραμμή πίεσης: measurementValue/100) · αντίγραφο payload_parsers/sensecap_s210_parser.js · Cretaweather weather-dashboard.js (PARSER_PRESSURE_OFFSET_REMOVED_AT) · stationHealth v1.2 (pressureStep) · patchers deploy/patchers/patch_pressure_offset01.py + finalize_pressure_offset01.py · ελεγκτής analysis/test/pressure_offset_check.mjs · σύγκριση analysis/ΕΛΕΓΧΟΣ/scripts/check_pressure_vs_openmeteo_2026-12-10.js"
+    },
+    {
+      "id": "SC-0025",
+      "date_utc": "2026-12-14T09:20:00Z",
+      "effective_utc": "2026-12-14T09:12:14Z",
+      "kind": "fix",
+      "audience": [
+        "operators"
+      ],
+      "reconstructed": false,
+      "title_el": "Κέντρο Διαχείρισης (ERP): το μητρώο πελατών δεν χάνεται πια και η εποπτεία στόλου δείχνει ζωντανούς αριθμούς",
+      "summary_el": "Πριν: το μητρώο πελατών και οι προσφορές του ERP δημοσιεύονταν στη συσκευή εποπτείας μόνο όταν γινόταν αποθήκευση· η συσκευή κρατά δεδομένα 7 ημέρες, οπότε μετά από περίπου μία εβδομάδα χωρίς αποθήκευση οι ενότητες Πελάτες και Προσφορές έμεναν σε «φόρτωση» και ο πίνακας ελέγχου έδειχνε «…». Η ενότητα «Εποπτεία στόλου» έδειχνε σταθερούς αριθμούς της 7/11. Μετά: η ανάλυση του μητρώου τρέχει και μία φορά την ημέρα μόνο για δημοσίευση (από 14/12/2026 09:12 UTC· έγινε και μία χειροκίνητη δημοσίευση στις 09:07 UTC)· η «Εποπτεία στόλου» μετρά Επίσκεψη / Έλεγχος / Γραφείο / Εντάξει από τον τελευταίο ωριαίο έλεγχο στόλου του πυρήνα και δείχνει λίστα εγκαταστάσεων που θέλουν ενέργεια με την αιτία (ανέβασμα σελίδας την ίδια ώρα). Καμία αλλαγή σε μετρήσεις, υπολογισμούς ή ταμπλό πελατών.",
+      "affects": [
+        "erp_customers",
+        "ERP · Κέντρο Διαχείρισης",
+        "fleet_field (μόνο ανάγνωση)"
+      ],
+      "user_action_el": "Γραφείο: καμία ενέργεια. Παραγωγοί και ερευνητές: δεν επηρεάζονται.",
+      "source": "commit d7f88a0 (reports/demo/kentro_diaxeirisis_demo.html → html_files/sag_erp.html) · ελεγκτής analysis/test/erp_live_fleet_check.js · erpRegistry 6af22c0c: πρόγραμμα 1 ημέρα (κώδικας αμετάβλητος v1.3) · +1 εγγραφή/ημέρα στη συσκευή εποπτείας (διατήρηση 7 ημέρες) · probe analysis/ΕΛΕΓΧΟΣ/scripts/deploy_erpfleet01_2026-12-14.js"
     }
   ]
 }
