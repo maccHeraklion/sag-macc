@@ -69,9 +69,11 @@ button.act:disabled{opacity:.5; cursor:not-allowed}
 h3{font-size:14px; margin:16px 0 8px; color:var(--muted); font-weight:600}
 .log{font-size:13px; padding:7px 0; border-top:1px solid var(--line)}
 .empty{color:var(--muted); padding:30px 10px; text-align:center}
-.modal{position:fixed; inset:0; background:rgba(20,30,40,.45); display:none; align-items:center; justify-content:center; padding:16px; z-index:10}
-.modal.on{display:flex}
-.box{background:#fff; border-radius:var(--radius); padding:18px; max-width:520px; width:100%; max-height:90vh; overflow:auto}
+/* Το TagoIO δίνει στο iframe ύψος ~2400px και κάνει scroll η σελίδα γύρω του: ένα position:fixed παράθυρο
+   κεντράρεται εκτός οθόνης. Γι' αυτό το παράθυρο μπαίνει στο ύψος του κλικ (placeBox). */
+.modal{position:absolute; left:0; top:0; width:100%; background:rgba(20,30,40,.45); display:none; padding:16px; z-index:10}
+.modal.on{display:block}
+.box{background:#fff; border-radius:var(--radius); padding:18px; max-width:520px; width:100%; margin:0 auto}
 .box h2{font-size:17px; margin:0 0 10px}
 .box ul{margin:6px 0 10px; padding-left:20px; font-size:13.5px}
 .box label{display:block; font-size:13.5px; margin:10px 0 4px; font-weight:600}
@@ -281,7 +283,7 @@ function openModal(action, ids, openWarning){
   if (openWarning) h += '<label class="check"><input type="checkbox" id="open_ok" /> Το γνωρίζω και θέλω να συνεχίσω.</label>';
   h += '<div class="row"><button class="act" id="m_no">Άκυρο</button><button class="act ' + a.cls + '" id="m_yes">' + esc(a.title) + '</button></div>';
   $('box').innerHTML = h;
-  $('modal').classList.add('on');
+  showModal();
   $('m_no').onclick = closeModal;
   $('m_yes').onclick = function(){
     var reason = needReason ? $('reason').value.trim() : '';
@@ -309,7 +311,7 @@ function openRenew(id){
     + '<div class="note" id="r_sum" style="margin-top:10px"></div>'
     + '<div class="row"><button class="act" id="m_no">Άκυρο</button><button class="act blue" id="m_yes">Ανανέωση</button></div>';
   $('box').innerHTML = h;
-  $('modal').classList.add('on');
+  showModal();
   var sync = function(){
     var m = Number($('r_m').value);
     if (m) $('r_end').value = addMonths(base, m);
@@ -335,6 +337,24 @@ function openRenew(id){
   };
 }
 function closeModal(){ $('modal').classList.remove('on'); }
+/* Θέση του τελευταίου κλικ (pageY μέσα στο iframe) — εκεί βλέπει ο χρήστης. */
+var lastY = 0;
+document.addEventListener('click', function(e){ lastY = e.pageY || 0; }, true);
+function showModal(){
+  var m = $('modal'), b = $('box');
+  m.classList.add('on');
+  var docH = Math.max(document.documentElement.scrollHeight, document.body.scrollHeight, window.innerHeight);
+  m.style.height = docH + 'px';
+  var top = Math.max(16, Math.min(lastY - 140, docH - b.offsetHeight - 16));
+  b.style.marginTop = (top - 16) + 'px';
+  var first = b.querySelector('textarea, input, select');
+  if (first) { try { first.focus({ preventScroll: true }); } catch (err) {} }
+}
+/* Μετά την επιλογή πελάτη: αν οι κάρτες είναι μακριά από το σημείο του κλικ, πήγαινε εκεί. */
+function revealDetail(){
+  var d = $('detail'), y = d.getBoundingClientRect().top + window.pageYOffset;
+  if (Math.abs(y - lastY) > 300) { try { d.scrollIntoView({ behavior:'smooth', block:'start' }); } catch (err) { d.scrollIntoView(true); } }
+}
 
 function send(action, ids, reason, confirmOpen, extra){
   var req = newReq();
@@ -382,7 +402,7 @@ function onResult(m){
 
 document.addEventListener('click', function(e){
   var c = e.target.closest('[data-c]');
-  if (c) { S.sel = c.getAttribute('data-c'); S.result = null; render(); return; }
+  if (c) { S.sel = c.getAttribute('data-c'); S.result = null; render(); revealDetail(); return; }
   var b = e.target.closest('[data-a]');
   if (b && !b.disabled && b.getAttribute('data-a') === 'renew') { openRenew(b.getAttribute('data-f')); return; }
   if (b && !b.disabled) { openModal(b.getAttribute('data-a'), [b.getAttribute('data-f')]); return; }
