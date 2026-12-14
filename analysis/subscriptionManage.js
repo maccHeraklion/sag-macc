@@ -596,16 +596,18 @@ const listUsers = () => listAll("/run/users", ["id", "name", "email", "tags"].ma
 
 const writeOverseer = (rows) => api(`/device/${OVERSEER}/data`, { method: "POST", body: JSON.stringify(rows) });
 
-/* Ετικέτα subscriptionUntil σε κάθε πελάτη: αλλάζει μόνο όταν αλλάζει το κείμενο. */
-async function syncClientUntil(clients, items) {
+/* Ετικέτα subscriptionUntil + τιμή subscription_until σε κάθε πελάτη (η τιμή φαίνεται στην «Καρτέλα Πελάτη»,
+   γιατί τα device_list της δεν βρίσκουν τον πελάτη). Γράφει μόνο όταν αλλάζει το κείμενο ή με force. */
+async function syncClientUntil(clients, items, force) {
   const today = todayAthens();
   let changed = 0;
   for (const c of clients) {
     const ends = items.filter((x) => x.k === "f" && x.c === c.id).map((x) => x.e || "");
     const txt = clientUntilText(ends, today);
-    if (tagOf(c, "subscriptionUntil") === txt) continue;
+    if (!force && tagOf(c, "subscriptionUntil") === txt) continue;
     try {
       await api(`/device/${c.id}`, { method: "PUT", body: JSON.stringify({ tags: [...withoutKeys(c.tags, ["subscriptionUntil"]), { key: "subscriptionUntil", value: txt }] }) });
+      await api(`/device/${c.id}/data`, { method: "POST", body: JSON.stringify([{ variable: "subscription_until", value: txt, metadata: { at: new Date().toISOString() } }]) });
       changed++;
     } catch (e) { console.log(`ΛΗΞΗ ΠΕΛΑΤΗ|${c.id}|σφάλμα ${String((e && e.message) || e).slice(0, 100)}`); }
   }
@@ -783,7 +785,7 @@ async function writeSnapshot(force) {
     pricing = pricingOf(all.filter((d) => tagOf(d, "subscriptionConfiguration") === "yes"));
   } catch (e) { console.log("ΧΩΡΙΣ ΤΥΠΟΥΣ/ΤΙΜΕΣ|" + String((e && e.message) || e).slice(0, 120)); }
   const items = buildItems(clients, fields, dashboards, users, typeById);
-  await syncClientUntil(clients, items);
+  await syncClientUntil(clients, items, force);
   const hash = hashOf(JSON.stringify([items, pricing]));
 
   let prev = null;
