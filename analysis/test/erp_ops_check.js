@@ -44,7 +44,7 @@ const has = (h, ...xs) => xs.every((x) => h.indexOf(x) >= 0);
 const order = (h, ...xs) => xs.every((x, i) => i === 0 || h.indexOf(xs[i - 1]) < h.indexOf(x));
 (async () => {
   const { res, sent, opened } = await run(SRC);
-  ok('μενού: Εγκαταστάσεις, Εποπτεία, Πύλες μέσα στο TagoIO', /installs,fleet,gateways/.test(res.nav), res.nav);
+  ok('μενού: Εγκαταστάσεις, Εποπτεία, Πύλες μέσα στο TagoIO', /installs,(tickets,)?fleet,gateways/.test(res.nav), res.nav);
   ok('Εγκαταστάσεις: χωρίς το πλασματικό «+ Νέα εγκατάσταση» και χωρίς Onboarding/0/0', !/wizard\(\)|Onboarding|0\/0/.test(res.inst));
   ok('Εγκαταστάσεις: 3 πραγματικές (όχι η δοκιμαστική)', has(res.inst, '<b>Αγρός a</b>', '<b>Αγρός b</b>', '<b>Αγρός d</b>') && !has(res.inst, '<b>Δοκιμές</b>'));
   ok('Εγκαταστάσεις: όργανα = 3 ανά αγρό', (res.inst.match(/<td class="num">3<\/td>/g) || []).length === 3);
@@ -63,14 +63,14 @@ const order = (h, ...xs) => xs.every((x, i) => i === 0 || h.indexOf(xs[i - 1]) <
   const demo = (await run(SRC, false)).res;
   ok('επίδειξη εκτός TagoIO: Εγκαταστάσεις όπως πριν (με «+ Νέα εγκατάσταση»), Πύλες με σημείωση', /wizard\(\)/.test(demo.inst) && /μόνο μέσα στο TagoIO/.test(demo.gw));
   const MUT = [["if (GW && String(GW.tm) > String(sm.time || '')) return;\n  const rows = findAll(src, 'gateway_row').filter(r => String(r.group) === String(sm.group));", "const rows = findAll(src, 'gateway_row');"],
-    ["return all.filter(x => x.grp === last.grp)", 'return all'], ["'gateways', 'stock'", "'stock'"], ["all = INST.filter(x => !x.tst);\n  const lv", "all = INST;\n  const lv"],
-    ["const L = cur.filter(x => fh === '' ? x.lv > 0 : String(x.lv) === fh)", 'const L = cur'], [" readGw(src);\n", '']];
+    ["return all.filter(x => x.grp === last.grp)", 'return all'], ["'gateways', 'training'", "'training'"], ["all = INST.filter(x => !x.tst);\n  const lv", "all = INST;\n  const lv"],
+    ["const L = cur.filter(x => fh === '' ? x.lv > 0 : String(x.lv) === fh)", 'const L = cur'], ["readGw(src); ", '']];
   let k = 0;
   for (const [x, y] of MUT) {
     if (SRC.indexOf(x) < 0) { console.log('ΑΚΥΡΗ', x.slice(0, 60)); bad++; continue; }
     let pass = false;
     try { const r = (await run(SRC.replace(x, y))).res;
-      pass = /installs,fleet,gateways/.test(r.nav) && !has(r.gw, 'OLDGW001') && has(r.gw, 'GREEN001') && has(r.instOk, 'Αγρός d') && !has(r.inst, '<b>Δοκιμές</b>') && !/<td>Αγρός d<\/td>/.test(r.fleet) && !has(r.fleet, 'Αγρός e'); } catch (e) { pass = false; }
+      pass = /installs,(tickets,)?fleet,gateways/.test(r.nav) && !has(r.gw, 'OLDGW001') && has(r.gw, 'GREEN001') && has(r.instOk, 'Αγρός d') && !has(r.inst, '<b>Δοκιμές</b>') && !/<td>Αγρός d<\/td>/.test(r.fleet) && !has(r.fleet, 'Αγρός e'); } catch (e) { pass = false; }
     if (!pass) k++; else { console.log('ΕΠΕΖΗΣΕ', x.slice(0, 60)); bad++; }
   }
   console.log('μεταλλάξεις ' + k + '/' + MUT.length);
