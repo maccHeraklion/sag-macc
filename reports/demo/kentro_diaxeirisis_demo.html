@@ -835,11 +835,9 @@ const kb = n => n ? (n < 1024 * 1024 ? Math.ceil(n / 1024) + ' KB' : (n / 104857
 function docsTab(c) {
   const dd = docsOf(c);
   return `<div class="sec">Συνδρομή</div>${kv([['Λήξη συνδρομής', untilHtml(c)]])}
-    <div class="sec">Έγγραφα</div>` + tbl(['Είδος', 'Ημερομηνία', '#Ποσό', 'Αρχείο', 'Καταχώριση', ''], dd.map(d => `<tr><td>${b(esc(d.doc_type || '—'), DOC_T[d.doc_type] || '', 1)}${d.note ? `<div class="sub" style="white-space:pre-wrap">${esc(d.note)}</div>` : ''}</td>
+    <div class="sec">Έγγραφα</div>` + tbl(['Έγγραφο', 'Ημερομηνία', '#Ποσό', ''], dd.map(d => `<tr><td>${b(esc(d.doc_type || '—'), DOC_T[d.doc_type] || '', 1)} <a href="${esc(d.url || '#')}" target="_blank" rel="noopener" style="word-break:break-all">${esc(d.file_name || 'αρχείο')}</a>${d.note ? `<div class="sub" style="white-space:pre-wrap">${esc(d.note)}</div>` : ''}<div class="sub">${kb(d.size)} · ${fdt(d.created_at)}${d.actor ? ' · ' + esc(d.actor) : ''}</div></td>
       <td>${dmy(d.doc_date)}</td><td class="num">${d.amount != null && d.amount !== '' ? eur(+d.amount) : '—'}</td>
-      <td><a href="${esc(d.url || '#')}" target="_blank" rel="noopener">${esc(d.file_name || 'αρχείο')}</a><div class="sub">${kb(d.size)}</div></td>
-      <td class="sub">${fdt(d.created_at)}${d.actor ? ' · ' + esc(d.actor) : ''}</td>
-      <td><button class="btn" onclick="docDelete('${esc(d.id)}','${c.id}')">Απόσυρση</button></td></tr>`), 'Κανένα έγγραφο ακόμη — «+ Έγγραφο» για προσφορά, τιμολόγιο ή αποδεικτικό κατάθεσης.') +
+      <td><button class="btn" title="Απόσυρση" onclick="docDelete('${esc(d.id)}','${c.id}')">Απόσυρση</button></td></tr>`), 'Κανένα έγγραφο ακόμη — «+ Έγγραφο» για προσφορά, τιμολόγιο ή αποδεικτικό κατάθεσης.') +
     `<div style="margin-top:12px"><button class="btn p" onclick="docForm('${c.id}')">+ Έγγραφο</button></div>`;
 }
 function docForm(id) {
