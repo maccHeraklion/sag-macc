@@ -114,7 +114,7 @@ svg.chart text{fill:var(--mute);font-size:10px}
    Εξοπλισμός: τα μοντέλα που υπάρχουν σήμερα στο TagoIO (ετικέτα type, connectors, addDevice).
    Πακέτα: όπως στο macc.gr/smart-agro-genius (τιμή καρτέλας) + τρία νέα προτεινόμενα.
    Κόστη, τιμές εξοπλισμού, πελάτες (εκτός ονομάτων), ποσά: ΠΛΑΣΜΑΤΙΚΑ. */
-const TODAY=new Date('2026-11-08T12:00:00');const ISO=d=>d.toISOString().slice(0,10);const T=ISO(TODAY);
+const TODAY=(typeof window!=='undefined'&&window.TagoIO&&window.parent!==window)?new Date(new Date().toISOString().slice(0,10)+'T12:00:00'):new Date('2026-11-08T12:00:00');/* 14/12: μέσα στο TagoIO μετρά από την πραγματική ημέρα (λήξεις συνδρομών)· η επίδειξη μένει στις 8/11 */const ISO=d=>d.toISOString().slice(0,10);const T=ISO(TODAY);
 const addD=(n,b=TODAY)=>{const d=new Date(b);d.setDate(d.getDate()+n);return ISO(d)};
 const CAT={field:{n:'Τυπικός αγρός',c:'var(--c-field)',d:'Θρέψη, φυτοπροστασία, άρδευση'},greenhouse:{n:'Θερμοκήπιο',c:'var(--c-greenhouse)',d:'Καλυμμένη καλλιέργεια, κλίμα εσωτερικού'},landscape:{n:'Ξενοδοχείο / πράσινο',c:'var(--c-landscape)',d:'Ζώνες άρδευσης με αισθητήρες'},station:{n:'Μετεωρολογικός σταθμός',c:'var(--c-station)',d:'Μόνο μετρήσεις καιρού'},automation:{n:'Αυτοματισμός',c:'var(--c-automation)',d:'Βάνες χωρίς αισθητήρες'}};
 const STEPS=['Προσφορά','Πελάτης','Εγκατάσταση','Όργανα','Παραμετροποίηση','Εκπαίδευση','Συνδρομή'];
@@ -298,7 +298,7 @@ function normOffer(o){const pl=o.lines.find(([k])=>prod(k).kind==='plan');if(!pl
 const offerBom=o=>[].concat(...o.lines.map(([k,q])=>bomOf(k,q)));
 function offTot(o){const net=o.lines.reduce((s,[k,q])=>s+prod(k).price*q,0),dis=net*(o.disc||0)/100,base=net-dis,goods=o.lines.filter(([k])=>prod(k).kind!=='subpk'),gBase=goods.reduce((s,[k,q])=>s+prod(k).price*q,0)*(1-(o.disc||0)/100),cost=goods.some(([k])=>costOf(k)==null)?null:goods.reduce((s,[k,q])=>s+costOf(k)*q,0),renew=o.lines.reduce((s,[k,q])=>s+(prod(k).renew||0)*q,0);const pp=part((cust(o.c)||{}).p);const com=pp?base*pp.rSetup/100:0;return{net,dis,base,vat:base*.24,tot:base*1.24,cost,renew,com,gBase,margin:cost==null?null:gBase-cost-com}}
 const gross=i=>i.net*1.24,poTot=p=>p.lines.reduce((s,[,q,c])=>s+q*c,0);
-function subSt(x){if(x.step<7||!x.end)return['Δεν ενεργοποιήθηκε','info'];const d=days(x.end);if(d<0)return['Ληγμένη','bad'];if(d<=30)return['Λήγει σε '+d+' ημ.','warn'];return['Ενεργή','ok']}
+function subSt(x){if(x.ss==='paused')return['Σε παύση','bad'];if(x.ss==='stopped')return['Σε διακοπή','bad'];if(x.step<7||!x.end)return['Δεν ενεργοποιήθηκε','info'];const d=days(x.end);if(d<0)return['Ληγμένη','bad'];if(d<=30)return['Λήγει σε '+d+' ημ.','warn'];return['Ενεργή','ok']}
 const HL={ok:['Εντάξει','ok'],visit:['Επίσκεψη','bad'],office:['Γραφείο','info'],check:['Έλεγχος','warn']};
 const stockOf=k=>UNITS.filter(u=>u.k===k&&u.st==='Απόθεμα').length,resOf=k=>UNITS.filter(u=>u.k===k&&u.st==='Δεσμευμένο').length;
 const inbound=k=>PO.filter(p=>p.st==='Σε μεταφορά'||p.st==='Στάλθηκε').reduce((s,p)=>s+p.lines.filter(l=>l[0]===k).reduce((a,l)=>a+l[1],0),0);
@@ -570,7 +570,7 @@ function liveFleet(src){try{readFleet(src);readStock(src);if(!LASTF)return;
  for(const f of fs){const id=f.i,c=CUST.some(x=>x.id===f.c)?f.c:'_nc',fv=FL[String(id).slice(-6)],h=fv?['ok','office','check','visit'][fv.sev]||'ok':'ok',ch=sgCharge(f.sg);
   PROD.push({k:'lv_'+id,n:'Τρέχουσα συνδρομή (TagoIO)',kind:'live',cats:[CAT[f.cat]?f.cat:'field'],price:ch.sum,renew:ch.sum});
   const note=f.tst?'Δοκιμαστική εγγραφή: δεν χρεώνεται':f.dup?'Όλα τα όργανα υπάρχουν και σε άλλη εγγραφή του ίδιου πελάτη: πιθανή διπλοεγγραφή, δεν χρεώνεται':f.s&&f.s!=='active'?'Συνδρομή σε '+(f.s==='paused'?'παύση':'διακοπή'):f.odd?'Η ημερομηνία λήξης δεν είναι σε καθαρή μορφή':f.nod?'Ο αγρός δεν έχει dashboard':'';
-  INST.push({id,c,n:f.n||'—',cat:CAT[f.cat]?f.cat:'field',step:7,h,plan:'lv_'+id,sub:'lv_'+id,qty:1,start:'',end:f.e||'',need:[],units:[],sg:f.sg||[],sh:f.sh||[],dup:f.dup?1:0,tst:f.tst?1:0,miss:ch.miss,u:f.u||[],tcost:f.cost||'',tlist:f.list||'',note});
+  INST.push({id,c,n:f.n||'—',ss:f.s||'active',cat:CAT[f.cat]?f.cat:'field',step:7,h,plan:'lv_'+id,sub:'lv_'+id,qty:1,start:'',end:f.e||'',need:[],units:[],sg:f.sg||[],sh:f.sh||[],dup:f.dup?1:0,tst:f.tst?1:0,miss:ch.miss,u:f.u||[],tcost:f.cost||'',tlist:f.list||'',note});
   if(h==='visit')TICK.push({id:'ΕΠ-'+String(id).slice(-4),i:id,k:'Βλάβη',src:'Εποπτεία',t:'Ο πίνακας στόλου ζητά επίσκεψη',st:'Ανοιχτό',who:'—',pr:'Υψηλή',d:today,sla:addD(2)});
   if((f.sh||[]).some(x=>x[2]===1))TICK.push({id:'ΚΟ-'+String(id).slice(-4),i:id,k:'Αίτημα',src:'Συνδρομές',t:'Κοινό όργανο με άλλον πελάτη: σε ποιον χρεώνεται;',st:'Ανοιχτό',who:'—',pr:'Μέση',d:today,sla:addD(7)})}
  for(const pr of LASTF.pricing||[])if(/subscriptionPricing/i.test(pr.n))for(const[k,v]of Object.entries(pr.p||{})){const x=SUBPK.find(q=>q.key===k);if(x){x.price=v;x.renew=v}}
@@ -813,6 +813,30 @@ function noteSave(id) {
 }
 
 /* ── Πίνακας ελέγχου μόνο με πραγματικά δεδομένα ── */
+/* ── Συνδρομές (T-ERP-SUBS-01, 14/12, Κώστας): ζωντανή εικόνα από το TagoIO· οι ενέργειες (ανανέωση, παύση, διακοπή,
+   επαναφορά) γίνονται ΜΟΝΟ στη «Διαχείριση Συνδρομών» από τον υπεύθυνο — το ERP δεν αλλάζει χρεώσεις ούτε πρόσβαση. ── */
+const SUBS_BOARD = 'https://smart-agrogenius.tago.run/dashboards/6aed920f0120f0000ca8e92e';
+function openSubsBoard() {
+  let w = null; try { w = window.open(SUBS_BOARD, '_blank', 'noopener'); } catch (e) { /* μπλοκαρισμένο */ }
+  toast(w === null ? 'Ανοίξτε τη «Διαχείριση Συνδρομών» από το μενού Διαχείριση → Εργαλεία' : 'Η «Διαχείριση Συνδρομών» άνοιξε σε νέα καρτέλα');
+}
+const _renewDemo = renew;
+renew = function (id) { if (!IN_TAGO) return _renewDemo(id); openSubsBoard(); };
+const _subsDemo = PAGES.subs;
+PAGES.subs = function () {
+  if (!IN_TAGO) return _subsDemo();
+  if (!INST.length) return ph('Πωλήσεις', 'Συνδρομές', 'Φόρτωση…') + '<div class="card"><div class="empty">Περιμένω την εικόνα συνδρομών από το TagoIO…</div></div>';
+  const all = INST.filter(x => !x.tst), grp = x => x.ss === 'paused' || x.ss === 'stopped' ? 'pause' : subSt(x)[1];
+  const f = ST.f.ss || '', rows = all.filter(x => !f || grp(x) === f)
+    .sort((a, b) => String(a.end || '9999').localeCompare(String(b.end || '9999')));
+  const n = k => all.filter(x => grp(x) === k).length;
+  return ph('Πωλήσεις', 'Συνδρομές', 'Ζωντανά από το TagoIO. Ανανέωση, παύση, διακοπή και επαναφορά γίνονται από τον υπεύθυνο στη «Διαχείριση Συνδρομών».',
+      `<button class="btn p" onclick="openSubsBoard()">Διαχείριση Συνδρομών ↗</button>`) +
+    `<div class="grid g4" style="margin-bottom:14px">${kpi('Ενεργές', n('ok'), '', 'ok')}${kpi('Λήγουν σε 30 ημέρες', n('warn'), '', 'warn')}${kpi('Ληγμένες', n('bad'), 'χωρίς παύση', 'bad')}${kpi('Σε παύση / διακοπή', n('pause'), all.filter(x => x.ss === 'stopped').length + ' σε διακοπή')}</div>
+     <div class="toolbar">${seg('ss', [['', 'Όλες (' + all.length + ')'], ['ok', 'Ενεργές'], ['warn', 'Λήγουν'], ['bad', 'Ληγμένες'], ['pause', 'Παύση / διακοπή'], ['info', 'Χωρίς λήξη']], 'subs')}</div>
+     <div class="card">${tbl(['Εγκατάσταση', 'Λήξη', 'Χρέωση TagoIO', '#Ανανέωση / έτος', 'Κατάσταση', ''], rows.map(x => `<tr class="c" onclick="dInst('${x.id}')"><td><b>${esc(x.n)}</b><div class="sub">${esc(cust(x.c).n)}</div></td><td>${x.end ? fd(x.end) : '<span class="sub">—</span>'}</td><td class="num">${x.tcost ? esc(x.tcost) + ' €' : '—'}</td><td class="num">${eur(renewOf(x))}</td><td>${b(...subSt(x))}</td><td style="text-align:right"><button class="btn s" onclick="event.stopPropagation();openSubsBoard()">Ενέργειες ↗</button></td></tr>`), 'Καμία συνδρομή σε αυτή την κατηγορία')}</div>`;
+};
+
 const _dashDemo = PAGES.dash;
 PAGES.dash = function () {
   if (!IN_TAGO) return _dashDemo();
