@@ -73,6 +73,7 @@ eval(js + `;(async()=>{
  for(const u of UNITS){dUnit(u.sn);if(/undefined|NaN|object Object/.test(__E['#dbd'].innerHTML))__ok('καρτέλα μονάδας '+u.sn,false)}
  for(const p of Object.keys(PAGES)){go(p);const h=__E['#content'].innerHTML;if(/undefined|NaN|object Object/.test(h)){__ok('σελίδα '+p,false,(h.match(/.{40}(undefined|NaN|object Object).{20}/)||[''])[0])}}
  __ok('όλες οι σελίδες χωρίς undefined/NaN', true);
+ go('fleet');{const h=__E['#content'].innerHTML,has=x=>h.indexOf(x)>=0;__ok('εποπτεία στόλου: ζωντανοί αριθμοί, όχι οι σταθεροί της 7/11', !has('7/11 21:21')&&has('Εγκαταστάσεις που θέλουν ενέργεια (2)')&&has('Επίσκεψη</div><div class="v bad">1<')&&has('Γραφείο</div><div class="v ">1<')&&has('Εντάξει</div><div class="v ok">0<'), h.slice(h.indexOf('grid g4'),h.indexOf('grid g4')+400))}
  for(const x of INST){dInst(x.id);const h=__E['#dbd'].innerHTML;if(/undefined|NaN|object Object/.test(h))__ok('καρτέλα '+x.n,false,(h.match(/.{40}(undefined|NaN|object Object).{20}/)||[''])[0])}
  dInst('aaaaaa111111');__ok('καρτέλα: όργανα, σήματα, χρέωση TagoIO, χρήστες', /2× lse01 · 3 σήματα → κλίμακα 3/.test(__E['#dbd'].innerHTML)&&/1× s2120 · 8 σήματα → κλίμακα 8/.test(__E['#dbd'].innerHTML)&&/120 · κατάλογος 150/.test(__E['#dbd'].innerHTML)&&/Χρήστης/.test(__E['#dbd'].innerHTML));
  for(const c of CUST){dCust(c.id);if(/undefined|NaN|object Object/.test(__E['#dbd'].innerHTML))__ok('πελάτης '+c.n,false)}
