@@ -1,4 +1,4 @@
-// SAG — DEPLOY PROBE · ΣΕΛΙΔΑ ERP · T-ERP-FLEET-01 (ζωντανή Εποπτεία στόλου, SC-0025) · commit 8ec710e · από GitHub raw στο TagoIO. Κώστας 14/12.
+// SAG — DEPLOY PROBE · ΣΕΛΙΔΑ ERP · T-ERP-FLEET-01 (ζωντανή Εποπτεία στόλου, SC-0025) · commit 65675c1 (+ μενού που μαζεύεται, σύντομη ένδειξη) · από GitHub raw στο TagoIO. Κώστας 14/12.
 // Πολιτική 6aad48f03c26e2000bde4710 ΕΝΕΡΓΗ μόνο κατά το ανέβασμα. Παράθυρο hh:25–hh:15 UTC, ποτέ 00:10–00:30. Χωρίς scope = DRY RUN· {dry:false} = ανέβασμα.
 const zlib = require("zlib");
 const crypto = require("crypto");
@@ -8,12 +8,12 @@ const API = "https://api.us-e1.tago.io";
 const PUBLIC_FILE_BASE = "https://api.tago.io/file/67934c48e8e573000ae5964b/";
 const REPO_RAW = "https://raw.githubusercontent.com/maccHeraklion/sag-macc";
 
-const COMMIT = "8ec710e83658cde4aa5b2021de87f699a85bb1b1";
+const COMMIT = "65675c13a56baa6dfb81ab78e9b5f4f8ac06e1ac";
 let DRY_RUN = true;
 try { const sc = JSON.parse(process.env.T_ANALYSIS_DATA || "null"); const o = Array.isArray(sc) ? sc[0] : sc; if (o && (o.dry === false || String(o.dry) === "false")) DRY_RUN = false; } catch (e) { /* dry */ }
 const TASKS = [
   { kind: "file", target: "html_files/sag_erp.html", path: "reports/demo/kentro_diaxeirisis_demo.html", eol: "lf", contentType: "text/html",
-    sha256: "78c9b5bcff6c2bcfe20458518098c3d50469ff705531c4ae5f010a245d4d2002",
+    sha256: "b159f8701d52dab2b1c7507d3af7ed1b050a69c934bd4968a2530c7baae59a99",
     expectLiveBefore: "52d092a4f35b1cad7fcb761b38e270037f5cb9f8fcf12cedba23c2dc4ed42113" },
   { kind: "file", target: "html_files/sag-changelog.json", path: "changelog/system_changelog.json", eol: "lf", contentType: "application/json",
     sha256: "e6e11ed72c1fcf722ad28179aba3e81b922170745728e9a626f18f941b0e68a7",
