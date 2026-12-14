@@ -598,7 +598,7 @@ function applyStock(){if(!LASTW)return;
   if(own.length){st='Εγκατεστημένο';inF++;loc=own.map(o=>esc(o.f)+(o.c?' · '+esc(o.c):'')).join('<br>')+'<div class="sub">η ετικέτα αποθήκης δεν σβήστηκε</div>';hist.push({d:'',t:'Δηλωμένο σε: '+own.map(o=>esc(o.f)).join(', ')})}
   else{free++;if(last>recent){odd++;loc='Αποθήκη<div class="sub bad">εκπέμπει ενώ είναι στην αποθήκη · έλεγχος</div>'}}
   if(w.x)loc+='<div class="sub">ανενεργό στο TagoIO</div>';
-  UNITS.push({sn:String(w.i),nm:String(w.n||w.i),k,po:'—',rec:w.c||'',war:'',st,loc,inst:x?x.id:null,res:null,hist,live:1,last:w.l||'',note:w.k||''});
+  UNITS.push({sn:String(w.i),nm:String(w.n||w.i),k,po:'—',rec:w.c||'',war:'',st,loc,inst:x?x.id:null,res:null,hist,live:1,last:w.l||'',note:w.k||'',odd:!own.length&&last>recent?1:0,off:w.x?1:0,own:own.map(o=>String(o.f||''))});
   if(w.c)MOVES.push({d:w.c,k:'Καταχώρηση',p:k,t:esc(w.n||'')})}
  LIVEW={n:LASTW.items.length,free,inF,odd}}
 /* ══════════ T-ERP-CRM-01 (9/11/2026) · ΜΗΤΡΩΟ ΠΕΛΑΤΩΝ ΜΕ ΑΠΟΘΗΚΕΥΣΗ ══════════
@@ -606,7 +606,7 @@ function applyStock(){if(!LASTW)return;
    όταν αποκτήσουν αποθήκευση. Οι πελάτες έρχονται από το Entity «ERP · Πελάτες» (στιγμιότυπο `erp_customers`) και κάθε
    αλλαγή στέλνεται ως εντολή `erp_cmd` → analysis erpRegistry (έλεγχος, ιστορικό) → απάντηση `erp_cmd_result`. */
 const IN_TAGO = !!(window.TagoIO && window.parent !== window);
-const NAV_LIVE = new Set(['dash', 'customers', 'subs', 'installs', 'fleet', 'stock', 'catalog', 'equipment']);
+const NAV_LIVE = new Set(['dash', 'customers', 'subs', 'installs', 'fleet', 'stock', 'units', 'catalog', 'equipment']);
 function navView() { return IN_TAGO ? NAV.map(([g, items]) => [g, items.filter(([k]) => NAV_LIVE.has(k))]).filter(([g, it]) => it.length) : NAV; }
 let REG = null, ACTOR = 'γραφείο', REG_T = '';
 const PENDING = {};
@@ -835,6 +835,50 @@ PAGES.subs = function () {
     `<div class="grid g4" style="margin-bottom:14px">${kpi('Ενεργές', n('ok'), '', 'ok')}${kpi('Λήγουν σε 30 ημέρες', n('warn'), '', 'warn')}${kpi('Ληγμένες', n('bad'), 'χωρίς παύση', 'bad')}${kpi('Σε παύση / διακοπή', n('pause'), all.filter(x => x.ss === 'stopped').length + ' σε διακοπή')}</div>
      <div class="toolbar">${seg('ss', [['', 'Όλες (' + all.length + ')'], ['ok', 'Ενεργές'], ['warn', 'Λήγουν'], ['bad', 'Ληγμένες'], ['pause', 'Παύση / διακοπή'], ['info', 'Χωρίς λήξη']], 'subs')}</div>
      <div class="card">${tbl(['Εγκατάσταση', 'Λήξη', 'Χρέωση TagoIO', '#Ανανέωση / έτος', 'Κατάσταση', ''], rows.map(x => `<tr class="c" onclick="dInst('${x.id}')"><td><b>${esc(x.n)}</b><div class="sub">${esc(cust(x.c).n)}</div></td><td>${x.end ? fd(x.end) : '<span class="sub">—</span>'}</td><td class="num">${x.tcost ? esc(x.tcost) + ' €' : '—'}</td><td class="num">${eur(renewOf(x))}</td><td>${b(...subSt(x))}</td><td style="text-align:right"><button class="btn s" onclick="event.stopPropagation();openSubsBoard()">Ενέργειες ↗</button></td></tr>`), 'Καμία συνδρομή σε αυτή την κατηγορία')}</div>`;
+};
+
+/* ── Απόθεμα (T-ERP-STOCK-01, 14/12, Κώστας, Βήμα 4): μέσα στο TagoIO μόνο ό,τι έχει πραγματική πηγή (warehouse_chunk του
+   warehouseSnapshot + όργανα των εγκαταστάσεων). Οι στήλες της Φάσης 2 (δεσμεύσεις, RMA, παραγγελίες, ελάχιστο) κρύβονται μέχρι να
+   αποκτήσουν αποθήκευση. Μόνο ανάγνωση: καμία αλλαγή σε συσκευές ή ετικέτες. ── */
+const WH_BOARD = 'https://smart-agrogenius.tago.run/dashboards/6ae0887a968254000c99d538';
+function openWhBoard() {
+  let w = null; try { w = window.open(WH_BOARD, '_blank', 'noopener'); } catch (e) { /* μπλοκαρισμένο */ }
+  toast(w === null ? 'Ανοίξτε την «Αποθήκη · Επισκόπηση» από το μενού Διαχείριση → Αποθήκη' : 'Η «Αποθήκη · Επισκόπηση» άνοιξε σε νέα καρτέλα');
+}
+const U_ST = u => u.st === 'Εγκατεστημένο' ? ['Σε αγρό · παλιά ετικέτα', 'warn'] : u.odd ? ['Εκπέμπει στην αποθήκη', 'bad'] : u.off ? ['Ανενεργό', ''] : ['Στην αποθήκη', 'ok'];
+const U_GRP = u => u.st === 'Εγκατεστημένο' ? 'field' : u.odd ? 'odd' : u.off ? 'off' : 'free';
+function unitsOfKind(k) { ST.f.uk = k; ST.f.us = ''; go('units'); }
+const _stockDemo = PAGES.stock;
+PAGES.stock = function () {
+  if (!IN_TAGO) return _stockDemo();
+  if (!LIVEW) return ph('Αποθήκη', 'Απόθεμα', 'Φόρτωση…') + '<div class="card"><div class="empty">Περιμένω την εικόνα της αποθήκης από το TagoIO…</div></div>';
+  const LU = UNITS.filter(u => u.live), cnt = (k, g) => LU.filter(u => u.k === k && U_GRP(u) === g).length, inst = k => (LIVEI && LIVEI[k]) || 0;
+  const f = ST.f.sg || '', grps = [...new Set(EQ.map(p => p.grp))];
+  const L = EQ.filter(p => (!f || p.grp === f) && (LU.some(u => u.k === p.k) || inst(p.k)))
+    .sort((a, b) => cnt(b.k, 'free') - cnt(a.k, 'free') || inst(b.k) - inst(a.k) || String(a.n).localeCompare(String(b.n), 'el'));
+  const val = L.reduce((s, p) => s + (p.cost != null ? cnt(p.k, 'free') * p.cost : 0), 0), noCost = L.filter(p => p.cost == null && cnt(p.k, 'free')).length;
+  const n = g => LU.filter(u => U_GRP(u) === g).length;
+  return ph('Αποθήκη', 'Απόθεμα', 'Ζωντανά από το TagoIO: όργανα με ετικέτα αποθήκης και όργανα στις εγκαταστάσεις (μία φορά το καθένα). Μόνο προβολή· αλλαγές σε συσκευές γίνονται στην «Αποθήκη · Επισκόπηση».',
+      `<button class="btn" onclick="openWhBoard()">Αποθήκη · Επισκόπηση ↗</button>`) +
+    `<div class="grid g4" style="margin-bottom:14px">${kpi('Στην αποθήκη', n('free'), 'ελεύθερα για νέα εγκατάσταση', 'ok')}${kpi('Εγκατεστημένα σε πελάτες', Object.values(LIVEI || {}).reduce((s, v) => s + v, 0))}${kpi('Σε αγρό με παλιά ετικέτα', n('field'), 'η ετικέτα αποθήκης δεν σβήστηκε', n('field') ? 'warn' : '')}${kpi('Εκπέμπουν στην αποθήκη', n('odd'), 'σήμα τις τελευταίες 7 ημέρες', n('odd') ? 'bad' : '')}</div>
+     <div class="toolbar">${seg('sg', [['', 'Όλα'], ...grps.map(g => [g, g])], 'stock')}</div>
+     <div class="card">${tbl(['Είδος', 'Προμηθευτής', '#Στην αποθήκη', '#Εγκατεστημένα', '#Θέλουν έλεγχο', '#Αξία αποθήκης'], L.map(p => {
+      const fr = cnt(p.k, 'free'), chk = cnt(p.k, 'field') + cnt(p.k, 'odd');
+      return `<tr class="c" onclick="unitsOfKind('${p.k}')"><td><div class="row">${th(p)}<span><b>${p.n}</b><div class="sub"><span class="mono">${p.sku || p.k}</span> · ${p.mf && p.mf !== '—' ? p.mf + ' · ' : ''}${p.grp}${p.tt && p.tt !== '—' ? ' · TagoIO: ' + p.tt : ''}</div></span></div></td><td>${supN(p.sup)}</td><td class="num ${fr ? 'ok' : ''}">${fr || '·'}</td><td class="num">${inst(p.k) || '·'}</td><td class="num ${chk ? 'warn' : ''}">${chk || '·'}</td><td class="num">${!fr ? '·' : p.cost == null ? '<span class="sub">χωρίς κόστος</span>' : eur0(fr * p.cost)}</td></tr>`;
+    }), 'Κανένα είδος σε αυτή την ομάδα', `<td colspan="5">Αξία οργάνων στην αποθήκη (τιμή αγοράς)${noCost ? ' · ' + noCost + ' είδη χωρίς κόστος δεν μετρούν' : ''}</td><td class="num">${eur0(val)}</td>`)}</div>`;
+};
+const _unitsDemo = PAGES.units;
+PAGES.units = function () {
+  if (!IN_TAGO) return _unitsDemo();
+  if (!LIVEW) return ph('Αποθήκη', 'Μονάδες', 'Φόρτωση…') + '<div class="card"><div class="empty">Περιμένω την εικόνα της αποθήκης από το TagoIO…</div></div>';
+  const LU = UNITS.filter(u => u.live), f = ST.f.us || '', kf = ST.f.uk || '';
+  const L = LU.filter(u => (!f || U_GRP(u) === f) && (!kf || u.k === kf))
+    .sort((a, b) => ['odd', 'field', 'free', 'off'].indexOf(U_GRP(a)) - ['odd', 'field', 'free', 'off'].indexOf(U_GRP(b)) || String(a.nm).localeCompare(String(b.nm)));
+  const n = g => LU.filter(u => (!kf || u.k === kf) && U_GRP(u) === g).length;
+  return ph('Αποθήκη', 'Μονάδες', 'Κάθε όργανο με ετικέτα αποθήκης στο TagoIO. «Σε αγρό · παλιά ετικέτα»: δουλεύει ήδη σε αγρό, η ετικέτα αποθήκης πρέπει να σβηστεί. «Εκπέμπει στην αποθήκη»: στάλθηκε σήμα τις τελευταίες 7 ημέρες, να ελεγχθεί πού βρίσκεται.',
+      `<button class="btn" onclick="openWhBoard()">Αποθήκη · Επισκόπηση ↗</button>`) +
+    `<div class="toolbar">${seg('us', [['', 'Όλες'], ['free', 'Στην αποθήκη (' + n('free') + ')'], ['field', 'Σε αγρό · παλιά ετικέτα (' + n('field') + ')'], ['odd', 'Εκπέμπουν (' + n('odd') + ')'], ['off', 'Ανενεργές (' + n('off') + ')']], 'units')}${kf ? `<span class="b info">${esc(prod(kf).n)} <a href="#" onclick="ST.f.uk='';go('units');return false">✕</a></span>` : ''}<span class="sp"></span><span class="sub">${L.length} μονάδες</span></div>
+     <div class="card">${tbl(['Συσκευή', 'Είδος', 'Καταχώρηση', 'Τελευταίο σήμα', 'Κατάσταση', 'Θέση'], L.map(u => `<tr class="c" onclick="dUnit('${u.sn}')"><td class="mono">${esc(u.nm)}</td><td>${prod(u.k).n}<div class="sub">${skuT(u.k)}</div></td><td>${fd(u.rec)}</td><td>${u.last ? new Date(u.last).toLocaleString('el-GR', { hour12: false, day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '<span class="sub">ποτέ</span>'}</td><td>${b(...U_ST(u))}</td><td>${u.loc || '—'}</td></tr>`), 'Καμία μονάδα σε αυτή την κατηγορία')}</div>`;
 };
 
 const _dashDemo = PAGES.dash;
