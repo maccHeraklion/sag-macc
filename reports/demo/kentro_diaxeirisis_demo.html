@@ -35,7 +35,9 @@ aside{background:var(--side);color:var(--side-ink);padding:14px 10px;position:st
 .search{position:relative;flex:1;max-width:480px}.search input{width:100%;height:36px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);padding:0 12px 0 34px}.search svg{position:absolute;left:10px;top:10px;width:16px;height:16px;color:var(--mute)}
 .res{position:absolute;top:40px;left:0;right:0;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 24px rgba(16,24,40,.14);max-height:380px;overflow:auto;display:none}.res.on{display:block}
 .res a{display:flex;gap:10px;padding:8px 12px;cursor:pointer;color:var(--ink);font-weight:400;border-bottom:1px solid var(--line2)}.res a:hover{background:var(--panel2);text-decoration:none}.res small{color:var(--mute);margin-left:auto}
-.demo{font-size:11px;font-weight:600;color:var(--warn);background:var(--warn-bg);padding:3px 9px;border-radius:20px;white-space:nowrap}
+.demo{font-size:11px;font-weight:600;color:var(--ok);background:var(--ok-bg);padding:3px 10px;border-radius:20px;white-space:nowrap;max-width:46%;overflow:hidden;text-overflow:ellipsis;cursor:default}
+.app{transition:grid-template-columns .18s}.app.mini{grid-template-columns:64px 1fr}.app.mini aside{padding:14px 8px}.app.mini .grp,.app.mini .lbl,.app.mini .brand>div:not(.logo),.app.mini .nav .cnt{display:none}.app.mini .brand{justify-content:center;padding:6px 0 12px}.app.mini .nav{justify-content:center;padding:9px 0}.app.mini .nav svg{width:18px;height:18px}
+#mini{font-size:15px}
 .icon-btn{width:34px;height:34px;border:1px solid var(--line);background:var(--panel);border-radius:8px;cursor:pointer;display:grid;place-items:center}.icon-btn.burger{display:none}
 .avatar{width:32px;height:32px;border-radius:50%;background:var(--acc-weak);color:var(--acc);display:grid;place-items:center;font-weight:700;font-size:12px}
 .content{padding:22px;max-width:1340px;width:100%;margin:0 auto}
@@ -95,7 +97,7 @@ svg.chart text{fill:var(--mute);font-size:10px}
 <aside id="side"></aside>
 <div class="main">
  <div class="top">
-  <button class="icon-btn burger" id="burger" aria-label="Μενού">☰</button>
+  <button class="icon-btn burger" id="burger" aria-label="Μενού">☰</button><button class="icon-btn" id="mini" title="Μάζεμα / άνοιγμα μενού">⇤</button>
   <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" placeholder="Αναζήτηση: πελάτης, συνεργάτης, σειριακός, παραστατικό…" autocomplete="off"><div class="res" id="res"></div></div>
   <span style="flex:1"></span><span class="demo">DEMO · πλασματικά ποσά</span>
   <button class="icon-btn" id="theme" title="Φωτεινό / σκοτεινό">◐</button><div class="avatar" title="Γραφείο MACC">ΜΚ</div>
@@ -322,7 +324,7 @@ const IC={dash:'<path d="M3 13h8V3H3zM13 21h8V11h-8zM3 21h8v-6H3zM13 3v6h8V3z"/>
 const NAV=[['Επισκόπηση',[['dash','Πίνακας ελέγχου','dash']]],['CRM',[['pipeline','Ευκαιρίες','pipe'],['customers','Πελάτες','cust'],['partners','Συνεργάτες & μεταπωλητές','part'],['activities','Δραστηριότητες','act']]],['Πωλήσεις',[['offers','Προσφορές','off'],['subs','Συνδρομές','sub'],['invoices','Παραστατικά πωλήσεων','inv']]],['Υλοποίηση',[['installs','Εγκαταστάσεις','inst'],['calendar','Πρόγραμμα τεχνικών','cal'],['tickets','Αιτήματα & RMA','tick'],['fleet','Εποπτεία στόλου','fleet']]],['Αγορές',[['suppliers','Προμηθευτές','supp'],['pos','Παραγγελίες αγοράς','po'],['bills','Τιμολόγια προμηθευτών','bill']]],['Αποθήκη',[['stock','Απόθεμα','stock'],['units','Μονάδες & ιχνηλάτηση','unit'],['moves','Κινήσεις','mov']]],['Οικονομικά',[['finance','Απαιτήσεις, υποχρεώσεις, ταμείο','fin'],['reports','Αναφορές','rep']]],['Ρυθμίσεις',[['catalog','Πακέτα & υπηρεσίες','cat'],['equipment','Εξοπλισμός','unit'],['settings','Τιμοκατάλογοι, ρόλοι, TagoIO','gear']]]];
 function counts(){return{pipeline:LEADS.filter(l=>l.stage!=='Κερδήθηκε').length,invoices:overdue().length,installs:INST.filter(x=>x.step<7).length,tickets:TICK.filter(t=>t.st!=='Κλειστό').length,stock:lowStock().length,bills:billOpen().filter(x=>x.open>0.5&&days(x.due)<0).length,calendar:VISITS.filter(v=>days(v.d)>=0&&days(v.d)<=7).length}}
 const ALERT={invoices:1,stock:1,tickets:1,bills:1};
-function side(){const c=counts();$('#side').innerHTML=`<div class="brand"><div class="logo">SAG</div><div><b>Smart AgroGenius</b><small>ERP · CRM · MACC</small></div></div>`+navView().map(([g,items])=>`<div class="grp">${g}</div>`+items.map(([k,n,ic])=>`<button class="nav ${ST.page===k?'on':''}" onclick="go('${k}')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${IC[ic]}</svg>${n}${c[k]?`<span class="cnt ${ALERT[k]?'alert':''}">${c[k]}</span>`:''}</button>`).join('')).join('')}
+function side(){const c=counts();$('#side').innerHTML=`<div class="brand"><div class="logo">SAG</div><div><b>Smart AgroGenius</b><small>ERP · CRM · MACC</small></div></div>`+navView().map(([g,items])=>`<div class="grp">${g}</div>`+items.map(([k,n,ic])=>`<button class="nav ${ST.page===k?'on':''}" onclick="go('${k}')" title="${n}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${IC[ic]}</svg><span class="lbl">${n}</span>${c[k]?`<span class="cnt ${ALERT[k]?'alert':''}">${c[k]}</span>`:''}</button>`).join('')).join('')}
 const ST={page:'dash',f:{}};
 function go(p){ST.page=p;side();$('#content').innerHTML=PAGES[p]();$('#side').classList.remove('on');window.scrollTo(0,0)}
 /* ══════════ ΣΕΛΙΔΕΣ ══════════ */
@@ -527,7 +529,7 @@ function search(q){q=q.trim().toLowerCase();const r=$('#res');if(q.length<2){r.c
 /* ══════════ ΕΚΚΙΝΗΣΗ ══════════ */
 seed();
 $('#q').addEventListener('input',e=>search(e.target.value));document.addEventListener('click',e=>{if(!e.target.closest('.search'))$('#res').classList.remove('on')});
-$('#dbg').onclick=closeD;document.addEventListener('keydown',e=>{if(e.key==='Escape')closeD()});$('#burger').onclick=()=>$('#side').classList.toggle('on');
+$('#dbg').onclick=closeD;document.addEventListener('keydown',e=>{if(e.key==='Escape')closeD()});$('#burger').onclick=()=>$('#side').classList.toggle('on');{const app=$('.app'),mb=$('#mini'),setMini=m=>{app.classList.toggle('mini',m);mb.textContent=m?'⇥':'⇤';try{localStorage.setItem('sag_erp_mini',m?'1':'0')}catch(e){}};let m0=null;try{m0=localStorage.getItem('sag_erp_mini')}catch(e){}setMini(m0===null?!!(window.TagoIO&&window.parent!==window):m0==='1');mb.onclick=()=>setMini(!app.classList.contains('mini'))}
 $('#theme').onclick=()=>{const r=document.documentElement,dk=r.dataset.theme?r.dataset.theme==='dark':matchMedia('(prefers-color-scheme: dark)').matches;r.dataset.theme=dk?'light':'dark'};
 /* ══════════ ΖΩΝΤΑΝΑ ΜΕΣΑ ΣΤΟ TAGOIO (Φάση 1Α) ══════════
    Ο τιμοκατάλογος έρχεται από τα δεδομένα του widget (costing_list, ίδια μορφή v4 με το Δημιουργία Προσφοράς).
@@ -549,7 +551,7 @@ function sgCharge(sg){let sum=0,miss=0;for(const[t,n,sig,tier]of sg||[]){const p
 const sgText=sg=>(sg||[]).map(([t,n,sig,tier])=>`${n}× ${esc(t)} · ${sig==null?'άγνωστα σήματα':sig+' σήματα → κλίμακα '+(tier||'πάνω από 48')}`).join('<br>')||'—';
 const shText=sh=>(sh||[]).map(([t,o,x])=>`${esc(t)} → χρεώνεται στο «${esc(o)}»${x===1?' <span class="sub">(άλλος πελάτης · θέλει απόφαση)</span>':x===2?' <span class="sub">(άλλος πελάτης · αποφασισμένο)</span>':''}`).join('<br>');
 function banner(){const d=$('.demo');if(!d)return;if(!LIVEF){if(LIVE)d.textContent='Ζωντανός τιμοκατάλογος ('+LIVE.n+' είδη) · πλασματικές συναλλαγές';return}
- d.textContent='Ζωντανά: '+LIVEF.c+' πελάτες · '+LIVEF.f+' εγκαταστάσεις'+(LIVEF.d?' ('+LIVEF.d+' με όλα τα όργανα και σε άλλη εγγραφή)':'')+(LIVEF.t?' · '+LIVEF.t+' δοκιμαστικές':'')+(LIVEW?' · αποθήκη '+LIVEW.free+' ελεύθερα':'')+(LIVE?' · τιμοκατάλογος '+LIVE.n+' είδη':'')+(typeof REG!=='undefined'&&REG?' · μητρώο '+regAll().length+' καρτέλες':'')}
+ d.title='Ζωντανά: '+LIVEF.c+' πελάτες · '+LIVEF.f+' εγκαταστάσεις'+(LIVEF.d?' ('+LIVEF.d+' με όλα τα όργανα και σε άλλη εγγραφή)':'')+(LIVEF.t?' · '+LIVEF.t+' δοκιμαστικές':'')+(LIVEW?' · αποθήκη '+LIVEW.free+' ελεύθερα':'')+(LIVE?' · τιμοκατάλογος '+LIVE.n+' είδη':'')+(typeof REG!=='undefined'&&REG?' · μητρώο '+regAll().length+' καρτέλες':'');d.textContent='● Ζωντανά · '+LIVEF.c+' πελάτες · '+LIVEF.f+' εγκαταστάσεις'+(LIVEW?' · '+LIVEW.free+' ελεύθερα στην αποθήκη':'')}
 function readFleet(src){
  for(const r of findAll(src,'fleet_field')){let t={};try{t=JSON.parse(r.metadata.text||'{}')}catch(e){}if(!t.i)continue;const tm=String(r.time||'');if(!FL[t.i]||tm>=FL[t.i].tm)FL[t.i]={tm,sev:+r.metadata.severity||0,grp:String(r.group||''),st:String(r.metadata.state||''),f:String(t.f||''),g:Array.isArray(t.g)?t.g:[],nd:Array.isArray(t.d)?t.d.length:0}}
  const sums=findAll(src,'subs_summary');if(!sums.length)return;

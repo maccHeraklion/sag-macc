@@ -59,7 +59,7 @@ eval(js + `;(async()=>{
  __ok('παύση φαίνεται στην καρτέλα', /παύση/.test(z.note));
  __ok('πλασματικές συναλλαγές σβηστές', fakeBefore>0&&INV.length+OFFERS.length+UNITS.filter(u=>!u.live).length+PO.length+BILLS.length+VISITS.length+LEADS.length===0);
  __ok('τιμές TagoIO μόνο από τη συσκευή subscriptionPricing', prod('sp_sense').price===59&&prod('sp_sagFull').price===219);
- __ok('ένδειξη', /Ζωντανά: 2 πελάτες · 4 εγκαταστάσεις [(]1 με όλα τα όργανα και σε άλλη εγγραφή[)] · 1 δοκιμαστικές · αποθήκη 3 ελεύθερα · τιμοκατάλογος 4 είδη/.test(__E['.demo'].textContent), __E['.demo'].textContent);
+ __ok('ένδειξη: σύντομη, πλήρες κείμενο στο tooltip', /Ζωντανά: 2 πελάτες · 4 εγκαταστάσεις [(]1 με όλα τα όργανα και σε άλλη εγγραφή[)] · 1 δοκιμαστικές · αποθήκη 3 ελεύθερα · τιμοκατάλογος 4 είδη/.test(__E['.demo'].title)&&__E['.demo'].textContent==='● Ζωντανά · 2 πελάτες · 4 εγκαταστάσεις · 3 ελεύθερα στην αποθήκη', __E['.demo'].title+' | '+__E['.demo'].textContent);
  __ok('αποθήκη: μόνο το νεότερο πλήρες σύνολο', UNITS.length===4&&!UNITS.some(u=>u.sn==='old1'), UNITS.map(u=>u.sn).join(','));
  __ok('αποθήκη: ελεύθερο SE0X = 1 διαθέσιμο', stockOf('se0x')===1&&stockOf('lms01')===1);
  __ok('αποθήκη: δηλωμένο σε αγρό → εγκατεστημένο στη σωστή εγκατάσταση', UNITS.find(u=>u.sn==='w2').st==='Εγκατεστημένο'&&UNITS.find(u=>u.sn==='w2').inst==='aaaaaa111111');
