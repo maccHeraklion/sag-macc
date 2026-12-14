@@ -23,7 +23,7 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
 button,input,select,textarea{font:inherit;color:inherit}a{color:var(--acc);text-decoration:none;font-weight:500}a:hover{text-decoration:underline}
 .app{display:grid;grid-template-columns:240px 1fr;min-height:100vh}
-aside{background:var(--side);color:var(--side-ink);padding:14px 10px;position:sticky;top:0;height:100vh;overflow-y:auto}
+aside{background:var(--side);color:var(--side-ink);padding:14px 10px;position:sticky;top:0;height:100vh;overflow-y:auto;overscroll-behavior:contain}
 .brand{display:flex;align-items:center;gap:10px;padding:6px 10px 12px}.logo{width:30px;height:30px;border-radius:8px;background:linear-gradient(135deg,#3fbf88,#17734f);display:grid;place-items:center;color:#fff;font-weight:800;font-size:12px}
 .brand b{color:#fff;font-size:15px}.brand small{display:block;color:var(--side-mute);font-size:11px}
 .grp{margin:12px 10px 3px;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--side-mute)}
@@ -73,7 +73,7 @@ aside{background:var(--side);color:var(--side-ink);padding:14px 10px;position:st
 .drawer-bg{position:fixed;inset:0;background:rgba(16,24,40,.35);opacity:0;pointer-events:none;transition:.2s;z-index:40}.drawer-bg.on{opacity:1;pointer-events:auto}
 .drawer{position:fixed;top:0;right:0;height:100%;width:min(660px,100%);background:var(--panel);border-left:1px solid var(--line);transform:translateX(100%);transition:.22s ease;z-index:41;display:flex;flex-direction:column}
 .drawer.on{transform:none}.drawer .dh{padding:16px 20px;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:flex-start}.drawer .dh h3{margin:0;font-size:17px}.drawer .dh .sp{flex:1}
-.drawer .db{padding:18px 20px;overflow-y:auto;flex:1}.drawer .df{padding:12px 20px;border-top:1px solid var(--line);display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.drawer .db{padding:18px 20px;overflow-y:auto;flex:1;overscroll-behavior:contain}.drawer .df{padding:12px 20px;border-top:1px solid var(--line);display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
 .sec{font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:var(--mute);margin:18px 0 8px;font-weight:600}.sec:first-child{margin-top:0}
 .kv{display:grid;grid-template-columns:150px 1fr;gap:6px 12px;font-size:13.5px}.kv dt{color:var(--mute)}.kv dd{margin:0}
 .fld{display:grid;gap:5px;margin-bottom:12px}.fld label{font-size:12.5px;color:var(--ink2);font-weight:500}.fld input,.fld select{height:36px;border:1px solid var(--line);border-radius:8px;background:var(--panel);padding:0 10px}
@@ -311,7 +311,7 @@ function comLines(pid){return INV.filter(i=>cust(i.c).p===pid&&i.k!=='Πιστω
 const comEarned=pid=>comLines(pid).filter(l=>l.earned).reduce((s,l)=>s+l.com,0),comPending=pid=>comLines(pid).filter(l=>!l.earned).reduce((s,l)=>s+l.com,0),comPaid=pid=>PAYOUT.filter(x=>x.p===pid).reduce((s,x)=>s+x.amt,0);
 const aging=(list,dueKey,amtFn)=>{const B=[0,0,0,0,0];for(const x of list){const d=-days(x[dueKey]);B[d<=0?0:d<=30?1:d<=60?2:d<=90?3:4]+=amtFn(x)}return B};
 function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),2600)}
-function openD(crumb,title,body,foot){$('#dcr').textContent=crumb;$('#dtt').textContent=title;$('#dbd').innerHTML=body;$('#dft').innerHTML=foot||'<button class="btn" onclick="closeD()">Κλείσιμο</button>';$('#drw').classList.add('on');$('#dbg').classList.add('on')}
+function openD(crumb,title,body,foot){$('#dcr').textContent=crumb;$('#dtt').textContent=title;const _db=$('#dbd');_db.innerHTML=body;_db.scrollTop=0;$('#dft').innerHTML=foot||'<button class="btn" onclick="closeD()">Κλείσιμο</button>';$('#drw').classList.add('on');$('#dbg').classList.add('on')}
 function closeD(){$('#drw').classList.remove('on');$('#dbg').classList.remove('on')}
 const kv=o=>`<dl class="kv">${o.map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>`;
 const tbl=(head,rows,empty='Καμία εγγραφή',foot)=>`<div class="tw"><table class="tbl"><thead><tr>${head.map(h=>`<th class="${h.startsWith('#')?'num':''}">${h.replace(/^#/,'')}</th>`).join('')}</tr></thead><tbody>${rows.join('')||`<tr><td colspan="${head.length}"><div class="empty">${empty}</div></td></tr>`}</tbody>${foot?`<tfoot><tr>${foot}</tr></tfoot>`:''}</table></div>`;
