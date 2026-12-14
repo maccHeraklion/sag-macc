@@ -8,13 +8,13 @@ const API = "https://api.us-e1.tago.io";
 const PUBLIC_FILE_BASE = "https://api.tago.io/file/67934c48e8e573000ae5964b/";
 const REPO_RAW = "https://raw.githubusercontent.com/maccHeraklion/sag-macc";
 
-const COMMIT = "e494bd60cae5e57d3edbf4776ddbd27b6c2d047e";
+const COMMIT = "80f9f1e38fc253d013fccbb04ae5da0196da5261";
 let DRY_RUN = true;
 try { const sc = JSON.parse(process.env.T_ANALYSIS_DATA || "null"); const o = Array.isArray(sc) ? sc[0] : sc; if (o && (o.dry === false || String(o.dry) === "false")) DRY_RUN = false; } catch (e) { /* dry */ }
 const TASKS = [
   { kind: "analysis", id: "6aed920d0120f0000ca8e886", path: "analysis/subscriptionManage.js", eol: "lf",
-    sha256: "1b60cc22a5e10b4686fd701d05aac1b786823535b8b7c37481d86928ab96c1a9",
-    expectLiveBefore: "d91a045312230ef923eb6053e5d24fdafef74308cb83af1fc113b1c9aad6ec94" },
+    sha256: "81766afaeee3bd4e6879ffeba81e117ee6b22fedf8411aae6136eac0a0538f8c",
+    expectLiveBefore: "1b60cc22a5e10b4686fd701d05aac1b786823535b8b7c37481d86928ab96c1a9" },
 ];
 
 const CONTENT_TYPE_BY_EXT = { html: "text/html", js: "text/javascript", css: "text/css", json: "application/json", svg: "image/svg+xml" };
