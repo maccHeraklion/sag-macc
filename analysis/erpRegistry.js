@@ -9,6 +9,12 @@
 // v1.4 (14/12, Κώστας): το στιγμιότυπο φέρνει και τη λίστα συσκευών-πελατών του TagoIO (`tago`, μόνο ετικέτες, 1 κλήση λίστας)
 // ώστε η σελίδα να δείχνει καρτέλες χωρίς πελάτη στο TagoIO και πελάτες TagoIO χωρίς καρτέλα· νέα εντολή customer.link_device
 // (καρτέλα από συσκευή-πελάτη, όπως η εισαγωγή 9/11)· η αρχειοθέτηση/επαναφορά δέχεται αιτιολογία (note). Οι ετικέτες ΔΕΝ αλλάζουν.
+// v1.5 (14/12, Κώστας): ΕΓΓΡΑΦΑ ΠΕΛΑΤΗ (προσφορά, τιμολόγιο, αποδεικτικό κατάθεσης, άλλο). Η σελίδα στέλνει το αρχείο σε κομμάτια
+// base64 (`erp_doc_part`, ≤15.000 χαρ./εγγραφή: value 5.500 + metadata.d 9.500, group = upload id) στη mutable συσκευή «ERP · Μεταφορά
+// εγγράφων» και μετά εντολή `doc.add`· εδώ τα κομμάτια ενώνονται, ελέγχονται (μέγεθος + SHA-256), το αρχείο ανεβαίνει δημόσιο στο
+// erp_docs/<κωδ. πελάτη>/<32 hex τυχαία>/<όνομα>, γράφεται γραμμή στο Entity «ERP · Έγγραφα» + ιστορικό, και τα κομμάτια σβήνονται.
+// `doc.delete` = απόσυρση (status deleted, το αρχείο μένει). Το στιγμιότυπο φέρνει `docs` και τη λήξη συνδρομής κάθε πελάτη TagoIO
+// (`until` = ετικέτα subscriptionUntil που γράφει το subscriptionManage). Όριο 1 MB ανά αρχείο.
 const zlib = require("zlib");
 
 const TOKEN = process.env.T_ANALYSIS_TOKEN;
@@ -17,7 +23,10 @@ const OVERSEER = "6a98855ca06e41000bfae024";      // συσκευή «SAG Επο
 const E_CUST = "6af22b8790b4a2000cf7e0ed";         // Entity «ERP · Πελάτες»
 const E_AUDIT = "6af22b8b90b4a2000cf7e184";        // Entity «ERP · Ιστορικό»
 const E_OFF = "6af236dd90b4a2000cfadc76";         // Entity «ERP · Προσφορές»
-const VERSION = "erpRegistry v1.4 · 2026-12-14";
+const E_DOCS = "6b1ff486eba222000c02adc5";        // Entity «ERP · Έγγραφα» (v1.5)
+const XFER = "6b1ff485ac1ab1000be1bc9b";          // συσκευή «ERP · Μεταφορά εγγράφων» (mutable, προσωρινά κομμάτια)
+const PROFILE = "67934c48e8e573000ae5964b";
+const VERSION = "erpRegistry v1.5 · 2026-12-14";
 
 const KINDS = ["client", "partner", "test"];
 const STATUSES = ["active", "archived"];
@@ -125,6 +134,7 @@ async function audit(row) {
 async function runCommand(m) {
   const op = String(m.op || ""), actor = trim(m.actor, 100) || "γραφείο", cmd = trim(m.cmd_id, 60);
   if (op.indexOf("offer.") === 0) return runOfferCommand(m, actor, cmd);
+  if (op.indexOf("doc.") === 0) return runDocCommand(m, actor, cmd);
   const all = await allCustomers();
   const byId = (id) => all.find((c) => String(c.id) === String(id));
   const dupVat = (vat, selfId) => vat && all.find((c) => c.vat === vat && String(c.id) !== String(selfId) && c.status !== "archived");
@@ -302,24 +312,138 @@ async function runOfferCommand(m, actor, cmd) {
   return { ok: false, msg: "Άγνωστη εντολή «" + op + "»." };
 }
 
+/* ── Έγγραφα πελάτη (v1.5) ───────────────────────────────────────────────────────────────────────── */
+const crypto = require("crypto");
+const DOC_TYPES = ["Προσφορά", "Τιμολόγιο", "Αποδεικτικό κατάθεσης", "Άλλο"];
+const MAX_DOC = 1024 * 1024;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+function safeFileName(name) {
+  const base = String(name || "").split(/[\\/]/).pop().normalize("NFC");
+  const dot = base.lastIndexOf(".");
+  const ext = dot > 0 ? base.slice(dot + 1).toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 8) : "";
+  const stem = (dot > 0 ? base.slice(0, dot) : base).replace(/[^\p{L}\p{N}._-]+/gu, "_").replace(/_+/g, "_").replace(/^[._]+|[._]+$/g, "").slice(0, 70) || "eggrafo";
+  return ext ? stem + "." + ext : stem;
+}
+function validDay(v) {
+  const s = String(v || "");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  const d = new Date(s + "T00:00:00Z");
+  return !isNaN(d) && d.toISOString().slice(0, 10) === s;
+}
+// Έλεγχος εντολής doc.add χωρίς δίκτυο (ελέγχεται στο erp_docs_check).
+function planDocAdd(m, customer) {
+  const e = [], d = m.data || {};
+  if (!customer) e.push("Ο πελάτης δεν βρέθηκε.");
+  else if (customer.status === "archived") e.push("Ο πελάτης είναι αρχειοθετημένος.");
+  if (!DOC_TYPES.includes(d.doc_type)) e.push("Διαλέξτε είδος εγγράφου.");
+  if (!validDay(d.doc_date)) e.push("Μη έγκυρη ημερομηνία εγγράφου.");
+  let amount = null;
+  if (d.amount !== "" && d.amount != null) { amount = Number(String(d.amount).replace(",", ".")); if (!Number.isFinite(amount) || amount < 0 || amount > 1e7) e.push("Μη έγκυρο ποσό."); }
+  const size = Number(m.size), n = Number(m.parts);
+  if (!(size > 0)) e.push("Το αρχείο είναι κενό.");
+  else if (size > MAX_DOC) e.push("Το αρχείο ξεπερνά το 1 MB.");
+  if (!(Number.isInteger(n) && n >= 1 && n <= 200)) e.push("Μη έγκυρο πλήθος κομματιών.");
+  if (!/^[a-z0-9]{8,40}$/.test(String(m.upload_id || ""))) e.push("Μη έγκυρο αναγνωριστικό αποστολής.");
+  if (!/^[0-9a-f]{64}$/.test(String(m.sha || ""))) e.push("Λείπει το αποτύπωμα του αρχείου.");
+  if (!String(m.file_name || "").trim()) e.push("Λείπει το όνομα αρχείου.");
+  if (e.length) return { error: e.join(" ") };
+  return { amount, size, n, type: d.doc_type, date: d.doc_date, note: trim(d.note, 500), name: safeFileName(m.file_name),
+    mime: /^[\w.+-]+\/[\w.+-]+$/.test(String(m.mime || "")) ? String(m.mime) : "application/octet-stream" };
+}
+// Ενώνει τα κομμάτια ενός upload (τιμή + metadata.d), ταξινομημένα κατά i. Επιστρέφει null αν λείπει κάποιο.
+function joinParts(recs, uid, n) {
+  const mine = recs.filter((r) => r && r.metadata && String(r.metadata.u) === uid);
+  const byI = new Map();
+  for (const r of mine) byI.set(Number(r.metadata.i), String(r.value || "") + String(r.metadata.d || ""));
+  if (byI.size !== n) return null;
+  let b64 = "";
+  for (let i = 0; i < n; i++) { if (!byI.has(i)) return null; b64 += byI.get(i); }
+  return Buffer.from(b64, "base64");
+}
+async function uploadPublic(target, body, contentType) {
+  const fdStart = new FormData();
+  fdStart.append("multipart_action", "start"); fdStart.append("filename", target);
+  fdStart.append("public", "true"); fdStart.append("contentType", contentType);
+  const form = async (fd) => { const r = await fetch(API + "/files", { method: "POST", body: fd, headers: { Authorization: TOKEN } }); const j = await r.json().catch(() => ({})); if (!j.status) throw new Error("/files -> " + JSON.stringify(j.message || j).slice(0, 200)); return j.result; };
+  const uploadID = await form(fdStart);
+  const fdPart = new FormData();
+  fdPart.append("multipart_action", "upload"); fdPart.append("filename", target); fdPart.append("public", "true");
+  fdPart.append("upload_id", uploadID); fdPart.append("part", "1");
+  fdPart.append("file", new Blob([body], { type: contentType }), target.split("/").pop());
+  const part = await form(fdPart);
+  await api("/files", { method: "POST", body: JSON.stringify({ multipart_action: "end", filename: target, public: true, upload_id: uploadID, parts: [{ ETag: part.ETag, PartNumber: 1 }] }) });
+  return `https://api.tago.io/file/${PROFILE}/${target.split("/").map(encodeURIComponent).join("/")}`;
+}
+async function allDocs() {
+  const out = [];
+  for (let page = 1; page <= 20; page++) {
+    const r = await api(`/entity/${E_DOCS}/data?amount=500&page=${page}`);
+    if (!Array.isArray(r) || !r.length) break;
+    out.push(...r); if (r.length < 500) break;
+  }
+  return out;
+}
+async function runDocCommand(m, actor, cmd) {
+  const op = String(m.op || "");
+  const all = await allCustomers();
+  if (op === "doc.add") {
+    const c = all.find((x) => String(x.id) === String(m.customer_id));
+    const plan = planDocAdd(m, c);
+    if (plan.error) return { ok: false, msg: plan.error, id: m.customer_id, kind: "doc" };
+    const uid = String(m.upload_id);
+    let buf = null;
+    for (let k = 0; k < 6 && !buf; k++) {
+      if (k) await sleep(2500);
+      const recs = await api(`/device/${XFER}/data?variable=erp_doc_part&groups=${uid}&qty=400`).catch(() => []);
+      buf = joinParts(Array.isArray(recs) ? recs : [], uid, plan.n);
+    }
+    if (!buf) return { ok: false, msg: "Δεν έφτασαν όλα τα κομμάτια του αρχείου — δοκιμάστε ξανά.", id: c.id, kind: "doc" };
+    const sha = crypto.createHash("sha256").update(buf).digest("hex");
+    if (buf.length !== plan.size || sha !== String(m.sha)) return { ok: false, msg: "Το αρχείο αλλοιώθηκε στη μεταφορά (μέγεθος/αποτύπωμα) — δοκιμάστε ξανά.", id: c.id, kind: "doc" };
+    const folder = String(c.code || c.id).replace(/[^\p{L}\p{N}_-]/gu, "_");
+    const path = `erp_docs/${folder}/${crypto.randomBytes(16).toString("hex")}/${plan.name}`;
+    const url = await uploadPublic(path, buf, plan.mime);
+    const row = { customer_id: String(c.id), legacy_device_id: String(c.legacy_device_id || ""), doc_type: plan.type, doc_date: plan.date,
+      amount: plan.amount, note: plan.note, file_name: plan.name, url, path, size: plan.size, mime: plan.mime, actor, status: "active" };
+    await insertRows(E_DOCS, [row]);
+    await api(`/device/${XFER}/data?variable=erp_doc_part&groups=${uid}&qty=400`, { method: "DELETE" }).catch((e) => console.log("ΚΟΜΜΑΤΙΑ|δεν σβήστηκαν " + e.message));
+    await audit({ ref_type: "customer", ref_id: String(c.id), action: "note", actor, cmd_id: cmd,
+      changes: { kind: "Έγγραφο" }, note: `${plan.type} ${plan.date.split("-").reverse().join("/")}${plan.amount != null ? " · " + plan.amount.toFixed(2).replace(".", ",") + " €" : ""} · ${plan.name}${plan.note ? "\n" + plan.note : ""}` });
+    return { ok: true, msg: `Ανέβηκε: ${plan.type} · ${plan.name} (${Math.ceil(plan.size / 1024)} KB).`, id: c.id, kind: "doc" };
+  }
+  if (op === "doc.delete") {
+    const docs = await allDocs();
+    const d = docs.find((x) => String(x.id) === String(m.id));
+    if (!d || d.status === "deleted") return { ok: false, msg: "Το έγγραφο δεν βρέθηκε.", kind: "doc" };
+    await editRows(E_DOCS, [{ id: d.id, status: "deleted" }]);
+    await audit({ ref_type: "customer", ref_id: String(d.customer_id), action: "note", actor, cmd_id: cmd,
+      changes: { kind: "Απόσυρση εγγράφου" }, note: `${d.doc_type} · ${d.file_name}${trim(m.note, 300) ? "\n" + trim(m.note, 300) : ""}` });
+    return { ok: true, msg: "Το έγγραφο αποσύρθηκε (το αρχείο φυλάσσεται).", id: d.customer_id, kind: "doc" };
+  }
+  return { ok: false, msg: "Άγνωστη εντολή «" + op + "»." };
+}
+
 /* ── Στιγμιότυπο για τη σελίδα ───────────────────────────────────────────────────────────────────── */
 async function publish(extra) {
   const all = await allCustomers();
   const aud = await recentAudit(300);
   const offs = await allOffers().catch((e) => { console.log("ΠΡΟΣΦΟΡΕΣ|" + e.message); return []; });
+  const docs = await allDocs().then((r) => r.filter((d) => d.status !== "deleted").map((d) => ({ id: d.id, customer_id: d.customer_id,
+    doc_type: d.doc_type, doc_date: d.doc_date, amount: d.amount, note: d.note, file_name: d.file_name, url: d.url, size: d.size, actor: d.actor, created_at: d.created_at })))
+    .catch((e) => { console.log("ΕΓΓΡΑΦΑ|" + e.message); return null; });
   const tago = await clientDevices().then((ds) => ds.map((d) => ({ id: String(d.id), name: devTag(d, "name") || String(d.name || "").trim(),
-    vat: devTag(d, "vat"), email: devTag(d, "email"), phone: devTag(d, "phone"), created_at: d.created_at })))
+    vat: devTag(d, "vat"), email: devTag(d, "email"), phone: devTag(d, "phone"), until: devTag(d, "subscriptionUntil"), created_at: d.created_at })))
     .catch((e) => { console.log("TAGO|" + e.message); return null; });
-  const payload = { v: VERSION, t: new Date().toISOString(), offers: offs, tago,
+  const payload = { v: VERSION, t: new Date().toISOString(), offers: offs, tago, docs,
     customers: all.map((c) => { const o = {}; for (const k of ["id", "code", "legacy_device_id", "version", "updated_by", "created_at", "updated_at"].concat(FIELDS)) o[k] = c[k]; return o; }),
     audit: aud.map((a) => ({ id: a.id, ref_type: a.ref_type, ref_id: a.ref_id, action: a.action, actor: a.actor, changes: a.changes, note: a.note, t: a.created_at })) };
   const z = zlib.deflateRawSync(Buffer.from(JSON.stringify(payload), "utf8")).toString("base64");
   const t = new Date();
-  const out = [{ variable: "erp_customers", value: all.length, time: t.toISOString(), metadata: { v: VERSION, z, n: all.length, o: offs.length, a: aud.length } }];
+  const out = [{ variable: "erp_customers", value: all.length, time: t.toISOString(), metadata: { v: VERSION, z, n: all.length, o: offs.length, a: aud.length, d: docs ? docs.length : null } }];
   if (extra) out.push(extra);
   await api(`/device/${OVERSEER}/data`, { method: "POST", body: JSON.stringify(out) });
   // Η Εποπτεία είναι immutable: τα παλιά στιγμιότυπα δεν σβήνονται (2 εγγραφές ανά εντολή, αμελητέο).
-  console.log(`ΔΗΜΟΣΙΕΥΣΗ|πελάτες=${all.length}|προσφορές=${offs.length}|ιστορικό=${aud.length}|tago=${tago ? tago.length : "—"}|bytes=${z.length}`);
+  console.log(`ΔΗΜΟΣΙΕΥΣΗ|πελάτες=${all.length}|προσφορές=${offs.length}|έγγραφα=${docs ? docs.length : "—"}|ιστορικό=${aud.length}|tago=${tago ? tago.length : "—"}|bytes=${z.length}`);
 }
 
 async function clientDevices() {

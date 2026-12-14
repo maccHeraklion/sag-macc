@@ -643,18 +643,18 @@ async function liveRegistry(src) {
       if (!p) continue;
       delete PENDING[m.cmd_id]; clearTimeout(p.to);
       toast(m.msg || (m.ok ? 'Αποθηκεύτηκε' : 'Απορρίφθηκε'));
-      if (m.ok) { closeD(); if (m.id && p.reopen) setTimeout(() => (m.kind === 'offer' ? dOfferLive(m.id) : dCust(m.id)), 400); }
+      if (m.ok) { closeD(); if (m.id && p.reopen) setTimeout(() => (m.kind === 'offer' ? dOfferLive(m.id) : m.kind === 'doc' ? dCust(m.id, 'docs') : dCust(m.id)), 400); }
       else { const e = $('#ferr'); if (e) { e.textContent = m.msg; e.style.display = 'flex'; } const bt = $('#fsave'); if (bt) { bt.disabled = false; bt.textContent = 'Αποθήκευση'; } }
     }
     if (REG && ['customers', 'dash', 'offers'].includes(ST.page) && !$('#drw').classList.contains('on')) go(ST.page);
   } catch (e) { console.warn('registry', e); }
 }
-function sendCmd(op, payload, label) {
+function sendCmd(op, payload, label, ms) {
   if (!IN_TAGO) { toast('Η αποθήκευση γίνεται μόνο μέσα στο TagoIO'); return false; }
   const cmd_id = 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
   const meta = Object.assign({ cmd_id, op, actor: ACTOR }, payload);
   PENDING[cmd_id] = { label, reopen: true,
-    to: setTimeout(() => { if (PENDING[cmd_id]) { delete PENDING[cmd_id]; toast('Δεν ήρθε επιβεβαίωση σε 40″ — η αλλαγή μπορεί να έχει γίνει· ανανεώστε τη σελίδα.'); const bt = $('#fsave'); if (bt) { bt.disabled = false; bt.textContent = 'Αποθήκευση'; } } }, 40000) };
+    to: setTimeout(() => { if (PENDING[cmd_id]) { delete PENDING[cmd_id]; toast('Δεν ήρθε επιβεβαίωση σε ' + Math.round((ms || 40000) / 1000) + '″ — η αλλαγή μπορεί να έχει γίνει· ανανεώστε τη σελίδα.'); const bt = $('#fsave'); if (bt) { bt.disabled = false; bt.textContent = 'Αποθήκευση'; } } }, ms || 40000) };
   try { window.TagoIO.sendData([{ variable: 'erp_cmd', value: op, metadata: meta }]); } catch (e) { toast('Αποτυχία αποστολής: ' + e.message); return false; }
   return true;
 }
@@ -691,7 +691,7 @@ dCust = function (id, tab) {
   tab = tab || 'info';
   const ii = instOf(c), iss = custIssues(c), aud = ((REG && REG.audit) || []).filter(a => a.ref_type === 'customer' && String(a.ref_id) === String(c.id));
   const oo = (typeof regOffers === 'function' ? regOffers() : []).filter(o => String(o.customer_id) === String(c.id)).sort((a, b) => String(b.number).localeCompare(String(a.number)));
-  const tabs = [['info', 'Στοιχεία'], ['contacts', 'Επαφές (' + (c.contacts || []).length + ')'], ['inst', 'Εγκαταστάσεις (' + ii.length + ')'], ['offers', 'Προσφορές (' + oo.length + ')'], ['hist', 'Ιστορικό (' + aud.length + ')']];
+  const tabs = [['info', 'Στοιχεία'], ['contacts', 'Επαφές (' + (c.contacts || []).length + ')'], ['inst', 'Εγκαταστάσεις (' + ii.length + ')'], ['offers', 'Προσφορές (' + oo.length + ')'], ['docs', 'Έγγραφα (' + docsOf(c).length + ')'], ['hist', 'Ιστορικό (' + aud.length + ')']];
   const val = v => v ? esc(v) : '<span class="sub">—</span>';
   let body = `<div class="row" style="margin-bottom:12px;gap:6px;flex-wrap:wrap">${b(KIND_N[c.kind] || c.kind, c.kind === 'client' ? 'ok' : 'info')}${c.status === 'archived' ? b('Αρχειοθετημένος', 'bad') : b('Ενεργός', 'ok')}${(c.labels || []).map(l => b(esc(l), /ΑΦΜ/.test(l) ? 'warn' : '', 1)).join('')}<span class="sp"></span><span class="sub mono">${esc(c.code || '')} · έκδοση ${c.version || 1}</span></div>
    ${iss.length ? `<div class="alert">${iss.join(' · ')}. Συμπληρώστε τα με «Επεξεργασία».</div>` : ''}
@@ -699,19 +699,20 @@ dCust = function (id, tab) {
   if (tab === 'info') body += `<div class="sec">Ταυτότητα</div>${kv([['Επωνυμία', val(c.name)], ['Δραστηριότητα', val(c.activity)], ['ΑΦΜ', c.vat ? esc(c.vat) + (afmOk(c.vat) ? ' ' + b('έγκυρος', 'ok', 1) : ' ' + b('μη έγκυρος', 'bad', 1)) : val('')], ['ΔΟΥ', val(c.tax_office)]])}
     <div class="sec">Επικοινωνία</div>${kv([['Τηλέφωνο', c.phone ? `<a href="tel:${esc(c.phone)}">${esc(c.phone)}</a>` : val('')], ['Κινητό', c.mobile ? `<a href="tel:${esc(c.mobile)}">${esc(c.mobile)}</a>` : val('')], ['Email', c.email ? `<a href="mailto:${esc(c.email)}">${esc(c.email)}</a>` : val('')], ['Ιστοσελίδα', val(c.website)]])}
     <div class="sec">Διεύθυνση</div>${kv([['Οδός', val(c.address)], ['Πόλη / ΤΚ', val([c.city, c.postcode].filter(Boolean).join(' '))], ['Περιοχή', val(c.region)]])}
-    <div class="sec">Εμπορικά</div>${kv([['Συνεργάτης', val(c.partner)], ['Προέλευση', val(c.source)], ['Ετήσια ανανέωση', ii.length ? eur(ii.filter(x => x.step >= 7).reduce((s, x) => s + renewOf(x), 0)) : val('')]])}
+    <div class="sec">Εμπορικά</div>${kv([['Συνεργάτης', val(c.partner)], ['Προέλευση', val(c.source)], ['Ετήσια ανανέωση', ii.length ? eur(ii.filter(x => x.step >= 7).reduce((s, x) => s + renewOf(x), 0)) : val('')], ['Λήξη συνδρομής', untilHtml(c)]])}
     ${c.notes ? `<div class="sec">Σημειώσεις</div><div style="white-space:pre-wrap;font-size:13.5px">${esc(c.notes)}</div>` : ''}
     <div class="sec">Σύστημα</div>${kv([['Δημιουργία', fdt(c.created_at)], ['Τελευταία αλλαγή', fdt(c.updated_at) + (c.updated_by ? ' · ' + esc(c.updated_by) : '')], ['Συσκευή TagoIO', c.legacy_device_id ? '<span class="mono">' + esc(c.legacy_device_id) + '</span>' + ((regSync() || { gone: [] }).gone.some(x => x.id === c.id) ? ' ' + b('δεν υπάρχει πια στο TagoIO', 'bad', 1) : '') : '<span class="sub">— (νέος πελάτης, δεν έχει ακόμη συσκευή)</span>']])}`;
   if (tab === 'contacts') body += tbl(['Όνομα', 'Ρόλος', 'Τηλέφωνο', 'Email'], (c.contacts || []).map(x => `<tr><td><b>${esc(x.n || '—')}</b></td><td>${esc(x.role || '')}</td><td>${x.phone ? `<a href="tel:${esc(x.phone)}">${esc(x.phone)}</a>` : ''}</td><td>${x.email ? `<a href="mailto:${esc(x.email)}">${esc(x.email)}</a>` : ''}</td></tr>`), 'Καμία επαφή — προσθέστε από «Επεξεργασία»');
   if (tab === 'inst') body += tbl(['Εγκατάσταση', 'Πακέτο', 'Συνδρομή'], ii.map(x => `<tr class="c" onclick="dInst('${x.id}')"><td>${esc(x.n)}<div class="sub">${CAT[x.cat] ? CAT[x.cat].n : ''}</div></td><td>${prod(x.plan) ? esc(prod(x.plan).n) : '—'}</td><td>${b(...subSt(x))}</td></tr>`), c.legacy_device_id ? 'Καμία εγκατάσταση' : 'Οι εγκαταστάσεις συνδέονται όταν ο πελάτης αποκτήσει συσκευή στο TagoIO');
   if (tab === 'offers') body += tbl(['Αριθμός', 'Τίτλος', '#Σύνολο', 'Κατάσταση'], oo.map(o => `<tr class="c" onclick="dOfferLive('${o.id}')"><td class="mono">${esc(o.number)}</td><td>${esc(o.title || '')}</td><td class="num">${eur((o.totals || {}).gross)}</td><td>${b(OFF_N[o.status] || o.status, OFF_T[o.status])}</td></tr>`), 'Καμία προσφορά') + `<div style="margin-top:10px"><button class="btn" onclick="offerFormLive(null,'${c.id}')">+ Νέα προσφορά για τον πελάτη</button></div>`;
+  if (tab === 'docs') body += docsTab(c);
   if (tab === 'hist') body += `<div style="display:grid;gap:10px">${aud.map(a => {
       const ch = a.changes || {}, rows = a.action === 'note' ? '' : Object.keys(ch).filter(k => FLD_N[k] && Array.isArray(ch[k])).map(k => `<div class="sub">${FLD_N[k]}: <s>${esc(fmtV(ch[k][0]))}</s> → <b>${esc(fmtV(ch[k][1]))}</b></div>`).join('');
       return `<div class="card" style="padding:10px 12px"><div class="row" style="gap:8px">${b(a.action === 'note' ? esc((ch.kind || 'Σημείωση')) : (ACT_N[a.action] || a.action), a.action === 'archive' ? 'bad' : a.action === 'note' ? 'info' : 'ok', 1)}<span class="sp"></span><span class="sub">${fdt(a.t)} · ${esc(a.actor || '—')}</span></div>${a.note ? `<div style="white-space:pre-wrap;margin-top:6px">${esc(a.note)}</div>` : ''}${rows}</div>`;
     }).join('') || '<div class="empty">Χωρίς ιστορικό</div>'}</div>`;
   const foot = `<button class="btn" onclick="closeD()">Κλείσιμο</button><span class="sp"></span>` +
     (c.status === 'archived' ? `<button class="btn" onclick="custArchive('${c.id}',false)">Επαναφορά</button>` : `<button class="btn" onclick="custArchive('${c.id}',true)">Αρχειοθέτηση</button>`) +
-    `<button class="btn" onclick="noteForm('${c.id}')">+ Σημείωση</button><button class="btn" onclick="offerFormLive(null,'${c.id}')">+ Προσφορά</button><button class="btn p" onclick="custForm('${c.id}')">Επεξεργασία</button>`;
+    `<button class="btn" onclick="noteForm('${c.id}')">+ Σημείωση</button><button class="btn" onclick="docForm('${c.id}')">+ Έγγραφο</button><button class="btn" onclick="offerFormLive(null,'${c.id}')">+ Προσφορά</button><button class="btn p" onclick="custForm('${c.id}')">Επεξεργασία</button>`;
   openD('Πελάτες', c.name || '—', body, foot);
 };
 function fmtV(v) { if (v == null || v === '') return '—'; if (Array.isArray(v)) return v.map(x => typeof x === 'object' ? (x.n || x.email || x.phone || '') : x).filter(Boolean).join(', ') || '—'; if (typeof v === 'object') return JSON.stringify(v); return KIND_N[v] || ({ active: 'Ενεργός', archived: 'Αρχείο' })[v] || String(v); }
@@ -811,6 +812,83 @@ function noteForm(id) {
 function noteSave(id) {
   const t = $('#n_text').value.trim(); if (!t) { const e = $('#ferr'); e.textContent = 'Γράψτε κείμενο.'; e.style.display = 'flex'; return; }
   if (sendCmd('customer.note', { id, note: t, kind: $('#n_kind').value }, 'Σημείωση')) { const bt = $('#fsave'); bt.disabled = true; bt.textContent = 'Καταχώριση…'; }
+}
+
+/* ── Έγγραφα πελάτη (T-ERP-DOCS-01, 14/12/2026, Κώστας): προσφορά, τιμολόγιο, αποδεικτικό κατάθεσης + λήξη συνδρομής.
+   Το αρχείο (έως 1 MB) διαβάζεται εδώ, παίρνει αποτύπωμα SHA-256 και στέλνεται σε κομμάτια base64 `erp_doc_part`
+   (15.000 χαρ.: value 5.500 + metadata.d 9.500) στη συσκευή «ERP · Μεταφορά εγγράφων»· μετά η εντολή doc.add → erpRegistry
+   ενώνει, ελέγχει, ανεβάζει στα Files και γράφει στο Entity «ERP · Έγγραφα». Η λήξη είναι η ετικέτα subscriptionUntil του πελάτη
+   στο TagoIO (τη γράφει το subscriptionManage) — μόνο προβολή, οι ανανεώσεις γίνονται στη Διαχείριση Συνδρομών. ── */
+const DOC_TYPES = ['Προσφορά', 'Τιμολόγιο', 'Αποδεικτικό κατάθεσης', 'Άλλο'];
+const DOC_T = { 'Προσφορά': 'info', 'Τιμολόγιο': 'warn', 'Αποδεικτικό κατάθεσης': 'ok' };
+const DOC_MAX = 1024 * 1024, DOC_V = 5500, DOC_D = 9500;
+const docsOf = c => (((REG && REG.docs) || []).filter(d => String(d.customer_id) === String(c.id))).sort((a, b) => String(b.doc_date || '').localeCompare(String(a.doc_date || '')) || String(b.created_at || '').localeCompare(String(a.created_at || '')));
+function untilOf(c) { const t = c && c.legacy_device_id && ((REG && REG.tago) || []).find(x => String(x.id) === String(c.legacy_device_id)); return t ? String(t.until || '') : ''; }
+function untilHtml(c) {
+  const u = untilOf(c);
+  if (!c.legacy_device_id) return '<span class="sub">— χωρίς πελάτη στο TagoIO</span>';
+  if (!u) return '<span class="sub">— δεν έχει υπολογιστεί ακόμη</span>';
+  return esc(u) + (/έληξε/.test(u) ? ' ' + b('έληξε', 'bad', 1) : '') + ` <a class="sub" href="${SUBS_BOARD}" target="_blank" rel="noopener">Διαχείριση Συνδρομών ↗</a>`;
+}
+const dmy = s => /^\d{4}-\d{2}-\d{2}$/.test(String(s || '')) ? String(s).split('-').reverse().join('/') : esc(s || '—');
+const kb = n => n ? (n < 1024 * 1024 ? Math.ceil(n / 1024) + ' KB' : (n / 1048576).toFixed(1).replace('.', ',') + ' MB') : '';
+function docsTab(c) {
+  const dd = docsOf(c);
+  return `<div class="sec">Συνδρομή</div>${kv([['Λήξη συνδρομής', untilHtml(c)]])}
+    <div class="sec">Έγγραφα</div>` + tbl(['Είδος', 'Ημερομηνία', '#Ποσό', 'Αρχείο', 'Καταχώριση', ''], dd.map(d => `<tr><td>${b(esc(d.doc_type || '—'), DOC_T[d.doc_type] || '', 1)}${d.note ? `<div class="sub" style="white-space:pre-wrap">${esc(d.note)}</div>` : ''}</td>
+      <td>${dmy(d.doc_date)}</td><td class="num">${d.amount != null && d.amount !== '' ? eur(+d.amount) : '—'}</td>
+      <td><a href="${esc(d.url || '#')}" target="_blank" rel="noopener">${esc(d.file_name || 'αρχείο')}</a><div class="sub">${kb(d.size)}</div></td>
+      <td class="sub">${fdt(d.created_at)}${d.actor ? ' · ' + esc(d.actor) : ''}</td>
+      <td><button class="btn" onclick="docDelete('${esc(d.id)}','${c.id}')">Απόσυρση</button></td></tr>`), 'Κανένα έγγραφο ακόμη — «+ Έγγραφο» για προσφορά, τιμολόγιο ή αποδεικτικό κατάθεσης.') +
+    `<div style="margin-top:12px"><button class="btn p" onclick="docForm('${c.id}')">+ Έγγραφο</button></div>`;
+}
+function docForm(id) {
+  const c = regById(id); if (!c) return;
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Athens' });
+  openD('Πελάτες · ' + (c.name || ''), 'Νέο έγγραφο', `<div class="alert bad" id="ferr" style="display:none"></div>
+    <div class="fld"><label for="g_type">Είδος</label>${sel('g_type', DOC_TYPES.map(x => [x, x]))}</div>
+    <div class="fld"><label for="g_date">Ημερομηνία εγγράφου</label><input class="inp" type="date" id="g_date" value="${today}"></div>
+    <div class="fld"><label for="g_amount">Ποσό (€, προαιρετικό)</label><input class="inp" id="g_amount" inputmode="decimal" placeholder="π.χ. 450,00"></div>
+    <div class="fld"><label for="g_note">Σημείωση (προαιρετική)</label><textarea id="g_note" rows="3" maxlength="500" placeholder="π.χ. αριθμός τιμολογίου, τράπεζα, για ποιον αγρό"></textarea></div>
+    <div class="fld"><label for="g_file">Αρχείο (PDF, εικόνα, Word, Excel · έως 1 MB)</label><input type="file" id="g_file" accept=".pdf,.jpg,.jpeg,.png,.webp,.heic,.doc,.docx,.xls,.xlsx,.odt,.ods,.txt"></div>
+    <div class="sub" id="g_prog" style="margin-top:8px"></div>`,
+    `<button class="btn" onclick="dCust('${c.id}','docs')">Άκυρο</button><span class="sp"></span><button class="btn p" id="fsave" onclick="docSave('${c.id}')">Ανέβασμα</button>`);
+}
+function docErr(t) { const e = $('#ferr'); if (e) { e.textContent = t; e.style.display = 'flex'; } const bt = $('#fsave'); if (bt) { bt.disabled = false; bt.textContent = 'Ανέβασμα'; } const p = $('#g_prog'); if (p) p.textContent = ''; }
+function sendDataP(arr) {
+  return new Promise((res, rej) => {
+    let done = false; const fin = x => { if (!done) { done = true; res(x); } };
+    try { const r = window.TagoIO.sendData(arr, fin); if (r && typeof r.then === 'function') r.then(fin, e => { if (!done) { done = true; rej(e); } }); }
+    catch (e) { done = true; rej(e); return; }
+    setTimeout(() => fin('timeout'), 30000);
+  });
+}
+async function docSave(id) {
+  if (!IN_TAGO) return toast('Το ανέβασμα γίνεται μόνο μέσα στο TagoIO');
+  const f = ($('#g_file').files || [])[0], type = $('#g_type').value, date = $('#g_date').value, amount = $('#g_amount').value.trim(), note = $('#g_note').value.trim();
+  if (!f) return docErr('Διαλέξτε αρχείο.');
+  if (!f.size) return docErr('Το αρχείο είναι κενό.');
+  if (f.size > DOC_MAX) return docErr('Το αρχείο είναι ' + kb(f.size) + ' — το όριο είναι 1 MB. Σμικρύνετε το PDF ή τη φωτογραφία.');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return docErr('Διαλέξτε ημερομηνία εγγράφου.');
+  if (amount && !(Number(amount.replace(/\./g, '').replace(',', '.')) >= 0)) return docErr('Το ποσό δεν είναι αριθμός.');
+  const bt = $('#fsave'), pr = $('#g_prog'); bt.disabled = true; bt.textContent = 'Ανέβασμα…'; $('#ferr').style.display = 'none';
+  try {
+    const buf = await f.arrayBuffer();
+    const sha = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', buf))).map(x => x.toString(16).padStart(2, '0')).join('');
+    const u8 = new Uint8Array(buf); let bin = ''; for (let i = 0; i < u8.length; i += 0x8000) bin += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+    const b64 = btoa(bin), step = DOC_V + DOC_D, n = Math.ceil(b64.length / step);
+    const uid = 'u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+    const recs = []; for (let i = 0; i < n; i++) { const s = b64.slice(i * step, (i + 1) * step); recs.push({ variable: 'erp_doc_part', value: s.slice(0, DOC_V), group: uid, metadata: { u: uid, i, d: s.slice(DOC_V) } }); }
+    for (let i = 0; i < n; i += 6) { pr.textContent = 'Αποστολή ' + Math.min(100, Math.round(i / n * 100)) + '% (' + kb(f.size) + ')…'; await sendDataP(recs.slice(i, i + 6)); }
+    pr.textContent = 'Αποστολή 100% — το σύστημα ελέγχει και αποθηκεύει το αρχείο…';
+    const amt = amount ? amount.replace(/\./g, '').replace(',', '.') : '';
+    if (!sendCmd('doc.add', { customer_id: id, upload_id: uid, parts: n, size: f.size, sha, file_name: f.name, mime: f.type || '', data: { doc_type: type, doc_date: date, amount: amt, note } }, 'Έγγραφο', 90000)) docErr('Η εντολή δεν στάλθηκε.');
+  } catch (e) { docErr('Αποτυχία αποστολής: ' + (e && e.message || e)); }
+}
+function docDelete(docId, custId) {
+  const d = ((REG && REG.docs) || []).find(x => String(x.id) === String(docId)); if (!d) return;
+  if (!confirm('Απόσυρση του «' + (d.file_name || '') + '»; Θα φύγει από τη λίστα (το αρχείο φυλάσσεται και η κίνηση γράφεται στο ιστορικό).')) return;
+  sendCmd('doc.delete', { id: docId, customer_id: custId }, 'Απόσυρση εγγράφου');
 }
 
 /* ── Πίνακας ελέγχου μόνο με πραγματικά δεδομένα ── */
@@ -1153,7 +1231,7 @@ function offerPrint(id) {
   w.document.open(); w.document.write(html); w.document.close();
 }
 
-async function liveAll(src){await liveCatalog(src);liveFleet(src);await liveRegistry(src)}
+async function liveAll(src){if(Array.isArray(src)&&src.length&&src.every(e=>e&&e.variable==='erp_doc_part'))return;await liveCatalog(src);liveFleet(src);await liveRegistry(src)}
 if(window.TagoIO&&window.parent!==window){try{TagoIO.onStart(w=>liveAll(w));TagoIO.onRealtime(p=>liveAll(p));TagoIO.ready()}catch(e){console.warn(e)}}
 go('dash');
 </script>
