@@ -17,13 +17,14 @@ function load(src, db) {
       if (m === "PUT") { for (const r of rows) { const i = db.cust.findIndex((c) => c.id === r.id); db.cust[i] = Object.assign({}, db.cust[i], r); } return ok(rows.length); }
     }
     if (u.includes("/entity/6af22b8b90b4a2000cf7e184/data")) { if (m === "POST") { db.audit.push(...JSON.parse(opts.body)); return ok(1); } return ok(db.audit.slice()); }
+    if (u.includes("/device?")) return ok((db.devs || []).slice());
     if (u.includes("/device/")) { if (m === "POST") db.posts.push(JSON.parse(opts.body)); return ok([]); }
     return ok([]);
   };
   const sb = { console: { log: (...a) => db.logs.push(a.join(" ")) }, process: { env: { T_ANALYSIS_TOKEN: "T", T_ANALYSIS_DATA: JSON.stringify(db.scope || []) } },
     fetch: fakeFetch, require: (m) => (m === "zlib" ? require_zlib : null), Buffer, JSON, Math, Date, Promise };
   vm.createContext(sb);
-  vm.runInContext(src + "\n;globalThis.__T = { afmValid, normalize, diff, nextCode, runCommand };", sb);
+  vm.runInContext(src + "\n;globalThis.__T = { afmValid, normalize, diff, nextCode, runCommand, publish };", sb);
   return { T: sb.__T, calls };
 }
 import zlib from "node:zlib"; const require_zlib = zlib;
@@ -63,6 +64,25 @@ async function check(src) {
     ok(!r.ok, "Β7 άγνωστος πελάτης");
     r = await T.runCommand({ op: "customer.drop", id });
     ok(!r.ok && db.cust.length === 1, "Β8 άγνωστη εντολή δεν αγγίζει τίποτα");
+    // v1.4: αιτιολογία αρχειοθέτησης, καρτέλα από συσκευή-πελάτη, λίστα TagoIO στο στιγμιότυπο
+    ok(!db.audit[3].note, "Γ0 αρχειοθέτηση χωρίς αιτιολογία = κενή");
+    r = await T.runCommand({ op: "customer.restore", id, base_version: 4, note: "  Ξαναγύρισε  " });
+    ok(r.ok && db.cust[0].status === "active" && db.audit[db.audit.length - 1].note === "Ξαναγύρισε", "Γ1 επαναφορά με αιτιολογία");
+    const D1 = "aaaaaaaaaaaaaaaaaaaaaaaa", D2 = "bbbbbbbbbbbbbbbbbbbbbbbb";
+    db.devs = [{ id: D1, name: "Συσκευή Α", created_at: "2026-11-10T00:00:00Z", tags: [{ key: "isClient", value: "yes" }, { key: "name", value: "Πελάτης Α" }, { key: "vat", value: "123456789" }, { key: "email", value: "A@B.GR" }] }];
+    r = await T.runCommand({ op: "customer.link_device", actor: "Κ", cmd_id: "k9", device_id: D1 });
+    const nc = db.cust[db.cust.length - 1];
+    ok(r.ok && db.cust.length === 2 && nc.legacy_device_id === D1 && nc.name === "Πελάτης Α" && nc.code === "Π-0002" && nc.email === "a@b.gr", "Γ2 καρτέλα από συσκευή (" + JSON.stringify(r) + ")");
+    ok(nc.labels && nc.labels.list && nc.labels.list[0] === "ΑΦΜ προς έλεγχο" && db.audit[db.audit.length - 1].action === "import", "Γ3 ΑΦΜ προς έλεγχο + ιστορικό εισαγωγής");
+    r = await T.runCommand({ op: "customer.link_device", device_id: D1 });
+    ok(!r.ok && /ήδη καρτέλα/.test(r.msg) && db.cust.length === 2, "Γ4 δεύτερη καρτέλα στην ίδια συσκευή απορρίπτεται");
+    r = await T.runCommand({ op: "customer.link_device", device_id: D2 });
+    ok(!r.ok && /δεν είναι πελάτης/.test(r.msg) && db.cust.length === 2, "Γ5 συσκευή που δεν είναι πελάτης απορρίπτεται");
+    r = await T.runCommand({ op: "customer.link_device", device_id: "../x" });
+    ok(!r.ok && db.cust.length === 2, "Γ6 μη έγκυρο id");
+    db.posts.length = 0; await T.publish(null);
+    const snap = JSON.parse(zlib.inflateRawSync(Buffer.from(db.posts[0][0].metadata.z, "base64")).toString("utf8"));
+    ok(Array.isArray(snap.tago) && snap.tago.length === 1 && snap.tago[0].id === D1 && snap.tago[0].name === "Πελάτης Α", "Γ7 στιγμιότυπο με λίστα TagoIO (" + JSON.stringify(snap.tago) + ")");
   } catch (e) { bad.push("εξαίρεση " + (e && e.stack || e)); }
   return bad;
 }
@@ -80,6 +100,10 @@ const MUT = [
   ["if (r[k] !== \"\" && r[k] != null) o[k] = wrap(r[k]);", "o[k] = wrap(r[k]);"],
   ["o[k] = r[k] === \"\" ? null : wrap(r[k]);", "o[k] = wrap(r[k]);"],
   ["const wrap = (v) => (Array.isArray(v) ? { list: v } : v);", "const wrap = (v) => v;"],
+  ["if (taken) return { ok: false,", "if (false) return { ok: false,"],
+  ["if (!d) return { ok: false, msg: \"Η συσκευή δεν είναι πελάτης", "if (!d && false) return { ok: false, msg: \"Η συσκευή δεν είναι πελάτης"],
+  ["note: op === \"customer.update\" ? \"\" : trim(m.note, 500)", "note: \"\""],
+  ["const payload = { v: VERSION, t: new Date().toISOString(), offers: offs, tago,", "const payload = { v: VERSION, t: new Date().toISOString(), offers: offs,"],
 ];
 let k = 0; for (const [a, b] of MUT) { if (!SRC0.includes(a)) { console.log("ΑΚΥΡΗ", a); process.exitCode = 1; continue; } const x = await check(SRC0.replace(a, b)); if (x.length) k++; else { console.log("ΕΠΕΖΗΣΕ", a); process.exitCode = 1; } }
 console.log(`μεταλλάξεις ${k}/${MUT.length}`); if (r.length) process.exitCode = 1;

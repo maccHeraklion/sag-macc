@@ -669,13 +669,14 @@ PAGES.customers = function () {
   const L = all.filter(c => (f === 'all' || (f === 'archived' ? c.status === 'archived' : c.status !== 'archived' && (f === 'active' ? c.kind !== 'test' : f === 'issues' ? custIssues(c).length : c.kind === f))))
     .filter(c => !q || [c.code, c.name, c.vat, c.email, c.phone, c.mobile, c.city, c.region, (c.labels || []).join(' '), (c.contacts || []).map(x => x.n).join(' ')].join(' ').toLowerCase().includes(q))
     .sort((a, b) => String(a.name).localeCompare(String(b.name), 'el'));
+  const _y = regSync(), GONE = new Set(_y ? _y.gone.map(c => String(c.id)) : []);
   const cnt = k => all.filter(c => k === 'archived' ? c.status === 'archived' : c.status !== 'archived' && (k === 'active' ? c.kind !== 'test' : k === 'issues' ? custIssues(c).length : c.kind === k)).length;
-  return ph('CRM', 'Πελάτες', all.filter(c => c.status !== 'archived').length + ' ενεργές καρτέλες · μητρώο με αποθήκευση και ιστορικό αλλαγών', `<button class="btn p" onclick="custForm()">+ Νέος πελάτης</button>`) +
+  return ph('CRM', 'Πελάτες', all.filter(c => c.status !== 'archived').length + ' ενεργές καρτέλες · μητρώο με αποθήκευση και ιστορικό αλλαγών', `<button class="btn p" onclick="custForm()">+ Νέος πελάτης</button>`) + syncCard() +
     `<div class="toolbar"><input class="inp" id="cq" placeholder="Αναζήτηση: επωνυμία, ΑΦΜ, τηλέφωνο, email, πόλη, ετικέτα…" value="${esc(ST.f.cq || '')}" style="min-width:280px;flex:1;max-width:420px" oninput="ST.f.cq=this.value;clearTimeout(window.__cq);window.__cq=setTimeout(()=>{go('customers');const e=$('#cq');if(e){e.focus();e.setSelectionRange(e.value.length,e.value.length)}},250)">
      ${seg('cf', [['active', 'Ενεργοί (' + cnt('active') + ')'], ['partner', 'Συνεργάτες (' + cnt('partner') + ')'], ['test', 'Δοκιμαστικοί (' + cnt('test') + ')'], ['issues', 'Ελλιπή στοιχεία (' + cnt('issues') + ')'], ['archived', 'Αρχείο (' + cnt('archived') + ')'], ['all', 'Όλοι']], 'customers')}</div>
      <div class="card">${tbl(['Κωδ.', 'Επωνυμία', 'ΑΦΜ', 'Επικοινωνία', 'Περιοχή', '#Εγκατ.', '#Ετήσια ανανέωση', 'Τελ. αλλαγή'], L.map(c => {
       const ii = instOf(c), iss = custIssues(c);
-      return `<tr class="c" onclick="dCust('${c.id}')"><td class="mono">${esc(c.code || '')}</td><td><b>${esc(c.name || '—')}</b> ${c.kind !== 'client' ? b(KIND_N[c.kind] || c.kind, 'info') : ''}${c.status === 'archived' ? ' ' + b('Αρχείο', '') : ''}${(c.labels || []).map(l => ' ' + b(esc(l), /ΑΦΜ/.test(l) ? 'warn' : '', 1)).join('')}${iss.length ? `<div class="sub warn">${iss.join(' · ')}</div>` : ''}</td>
+      return `<tr class="c" onclick="dCust('${c.id}')"><td class="mono">${esc(c.code || '')}</td><td><b>${esc(c.name || '—')}</b> ${c.kind !== 'client' ? b(KIND_N[c.kind] || c.kind, 'info') : ''}${c.status === 'archived' ? ' ' + b('Αρχείο', '') : ''}${GONE.has(String(c.id)) ? ' ' + b('εκτός TagoIO', 'bad', 1) : ''}${(c.labels || []).map(l => ' ' + b(esc(l), /ΑΦΜ/.test(l) ? 'warn' : '', 1)).join('')}${iss.length ? `<div class="sub warn">${iss.join(' · ')}</div>` : ''}</td>
        <td class="mono">${esc(c.vat || '—')}</td><td>${esc(c.mobile || c.phone || '')}${c.email ? `<div class="sub">${esc(c.email)}</div>` : ''}${!c.mobile && !c.phone && !c.email ? '—' : ''}</td>
        <td>${esc(c.city || c.region || '—')}</td><td class="num">${ii.length}</td><td class="num">${ii.length ? eur0(ii.filter(x => x.step >= 7).reduce((s, x) => s + renewOf(x), 0)) : '—'}</td><td class="sub">${fdt(c.updated_at)}</td></tr>`;
     }), q ? 'Κανένας πελάτης δεν ταιριάζει στην αναζήτηση' : 'Κανένας πελάτης σε αυτή την κατηγορία')}</div>`;
@@ -699,7 +700,7 @@ dCust = function (id, tab) {
     <div class="sec">Διεύθυνση</div>${kv([['Οδός', val(c.address)], ['Πόλη / ΤΚ', val([c.city, c.postcode].filter(Boolean).join(' '))], ['Περιοχή', val(c.region)]])}
     <div class="sec">Εμπορικά</div>${kv([['Συνεργάτης', val(c.partner)], ['Προέλευση', val(c.source)], ['Ετήσια ανανέωση', ii.length ? eur(ii.filter(x => x.step >= 7).reduce((s, x) => s + renewOf(x), 0)) : val('')]])}
     ${c.notes ? `<div class="sec">Σημειώσεις</div><div style="white-space:pre-wrap;font-size:13.5px">${esc(c.notes)}</div>` : ''}
-    <div class="sec">Σύστημα</div>${kv([['Δημιουργία', fdt(c.created_at)], ['Τελευταία αλλαγή', fdt(c.updated_at) + (c.updated_by ? ' · ' + esc(c.updated_by) : '')], ['Συσκευή TagoIO', c.legacy_device_id ? '<span class="mono">' + esc(c.legacy_device_id) + '</span>' : '<span class="sub">— (νέος πελάτης, δεν έχει ακόμη συσκευή)</span>']])}`;
+    <div class="sec">Σύστημα</div>${kv([['Δημιουργία', fdt(c.created_at)], ['Τελευταία αλλαγή', fdt(c.updated_at) + (c.updated_by ? ' · ' + esc(c.updated_by) : '')], ['Συσκευή TagoIO', c.legacy_device_id ? '<span class="mono">' + esc(c.legacy_device_id) + '</span>' + ((regSync() || { gone: [] }).gone.some(x => x.id === c.id) ? ' ' + b('δεν υπάρχει πια στο TagoIO', 'bad', 1) : '') : '<span class="sub">— (νέος πελάτης, δεν έχει ακόμη συσκευή)</span>']])}`;
   if (tab === 'contacts') body += tbl(['Όνομα', 'Ρόλος', 'Τηλέφωνο', 'Email'], (c.contacts || []).map(x => `<tr><td><b>${esc(x.n || '—')}</b></td><td>${esc(x.role || '')}</td><td>${x.phone ? `<a href="tel:${esc(x.phone)}">${esc(x.phone)}</a>` : ''}</td><td>${x.email ? `<a href="mailto:${esc(x.email)}">${esc(x.email)}</a>` : ''}</td></tr>`), 'Καμία επαφή — προσθέστε από «Επεξεργασία»');
   if (tab === 'inst') body += tbl(['Εγκατάσταση', 'Πακέτο', 'Συνδρομή'], ii.map(x => `<tr class="c" onclick="dInst('${x.id}')"><td>${esc(x.n)}<div class="sub">${CAT[x.cat] ? CAT[x.cat].n : ''}</div></td><td>${prod(x.plan) ? esc(prod(x.plan).n) : '—'}</td><td>${b(...subSt(x))}</td></tr>`), c.legacy_device_id ? 'Καμία εγκατάσταση' : 'Οι εγκαταστάσεις συνδέονται όταν ο πελάτης αποκτήσει συσκευή στο TagoIO');
   if (tab === 'offers') body += tbl(['Αριθμός', 'Τίτλος', '#Σύνολο', 'Κατάσταση'], oo.map(o => `<tr class="c" onclick="dOfferLive('${o.id}')"><td class="mono">${esc(o.number)}</td><td>${esc(o.title || '')}</td><td class="num">${eur((o.totals || {}).gross)}</td><td>${b(OFF_N[o.status] || o.status, OFF_T[o.status])}</td></tr>`), 'Καμία προσφορά') + `<div style="margin-top:10px"><button class="btn" onclick="offerFormLive(null,'${c.id}')">+ Νέα προσφορά για τον πελάτη</button></div>`;
@@ -776,10 +777,29 @@ function custSave(id) {
   } else ok = sendCmd('customer.create', { data: d }, 'Δημιουργία');
   if (ok) { const bt = $('#fsave'); bt.disabled = true; bt.textContent = 'Αποθήκευση…'; }
 }
-function custArchive(id, on) {
+function custArchive(id, on, note) {
   const c = regById(id); if (!c) return;
-  if (!confirm((on ? 'Αρχειοθέτηση' : 'Επαναφορά') + ' του πελάτη «' + c.name + '»;' + (on ? '\nΔεν διαγράφεται τίποτα· μπορεί να επανέλθει από το «Αρχείο».' : ''))) return;
-  if (sendCmd(on ? 'customer.archive' : 'customer.restore', { id: c.id, base_version: c.version || 1 }, on ? 'Αρχειοθέτηση' : 'Επαναφορά')) toast('Αποστολή…');
+  if (!confirm((on ? 'Αρχειοθέτηση' : 'Επαναφορά') + ' του πελάτη «' + c.name + '»;' + (note ? '\nΑιτία: ' + note : '') + (on ? '\nΔεν διαγράφεται τίποτα· μπορεί να επανέλθει από το «Αρχείο».' : ''))) return;
+  if (sendCmd(on ? 'customer.archive' : 'customer.restore', { id: c.id, base_version: c.version || 1, note: note || '' }, on ? 'Αρχειοθέτηση' : 'Επαναφορά')) toast('Αποστολή…');
+}
+/* ── Συγχρονισμός μητρώου ↔ TagoIO (v1.4): καρτέλες χωρίς πελάτη στο TagoIO, πελάτες TagoIO χωρίς καρτέλα ── */
+function regSync() {
+  const T = REG && Array.isArray(REG.tago) ? REG.tago : null;
+  if (!T) return null;
+  const all = regAll(), ids = new Set(T.map(t => String(t.id)));
+  return { gone: all.filter(c => c.status !== 'archived' && c.legacy_device_id && !ids.has(String(c.legacy_device_id))),
+    fresh: T.filter(t => !all.some(c => String(c.legacy_device_id) === String(t.id))) };
+}
+function custLink(did) {
+  const t = ((REG && REG.tago) || []).find(x => String(x.id) === String(did)); if (!t) return;
+  if (!confirm('Δημιουργία καρτέλας για τον πελάτη του TagoIO «' + t.name + '»;\nΤα στοιχεία (ΑΦΜ, email, τηλέφωνο) παίρνονται από τις ετικέτες του· οι ετικέτες δεν αλλάζουν.')) return;
+  if (sendCmd('customer.link_device', { device_id: t.id }, 'Καρτέλα από TagoIO')) toast('Αποστολή…');
+}
+function syncCard() {
+  const y = regSync(); if (!y || (!y.gone.length && !y.fresh.length)) return '';
+  const rows = y.gone.map(c => `<tr><td><b>${esc(c.name || '—')}</b> <span class="sub mono">${esc(c.code || '')}</span></td><td>${b('Δεν υπάρχει πια στο TagoIO', 'bad')}</td><td class="sub">Η συσκευή-πελάτης σβήστηκε· η καρτέλα και το ιστορικό μένουν.</td><td style="text-align:right"><button class="btn" onclick="custArchive('${c.id}',true,'Ο πελάτης δεν υπάρχει πια στο TagoIO')">Αρχειοθέτηση</button></td></tr>`)
+    .concat(y.fresh.map(t => `<tr><td><b>${esc(t.name || '—')}</b>${t.created_at ? ` <span class="sub">από ${fdt(t.created_at).slice(0, 10)}</span>` : ''}</td><td>${b('Χωρίς καρτέλα', 'warn')}</td><td class="sub">${esc([t.vat && 'ΑΦΜ ' + t.vat, t.email, t.phone].filter(Boolean).join(' · ') || 'Χωρίς στοιχεία στις ετικέτες')}</td><td style="text-align:right"><button class="btn p" onclick="custLink('${t.id}')">Δημιουργία καρτέλας</button></td></tr>`));
+  return `<div class="card" id="synccard" style="margin-bottom:14px"><div class="row" style="padding:12px 14px 4px;gap:8px"><b>Συγχρονισμός με το TagoIO</b><span class="sub">${y.gone.length ? y.gone.length + ' καρτέλες χωρίς πελάτη στο TagoIO' : ''}${y.gone.length && y.fresh.length ? ' · ' : ''}${y.fresh.length ? y.fresh.length + ' πελάτες TagoIO χωρίς καρτέλα' : ''}</span></div>${tbl(['Πελάτης', 'Κατάσταση', 'Λεπτομέρεια', ''], rows, '')}</div>`;
 }
 function noteForm(id) {
   const c = regById(id); if (!c) return;

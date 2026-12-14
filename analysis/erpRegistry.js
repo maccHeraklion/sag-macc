@@ -6,6 +6,9 @@
 // και νέο στιγμιότυπο `erp_customers` (συμπιεσμένο) που διαβάζει η σελίδα. Τα παλιά στιγμιότυπα σβήνονται (όριο εγγραφών).
 // Το μητρώο είναι ΚΥΡΙΟ από την εισαγωγή και μετά (απόφαση Michalis 9/11). Οι ετικέτες των συσκευών-πελατών ΔΕΝ αλλάζουν
 // (τις διαβάζει το createField). Χειροκίνητα scope: {mode:"selftest"} · {mode:"import"} (μία φορά) · {mode:"publish"}.
+// v1.4 (14/12, Κώστας): το στιγμιότυπο φέρνει και τη λίστα συσκευών-πελατών του TagoIO (`tago`, μόνο ετικέτες, 1 κλήση λίστας)
+// ώστε η σελίδα να δείχνει καρτέλες χωρίς πελάτη στο TagoIO και πελάτες TagoIO χωρίς καρτέλα· νέα εντολή customer.link_device
+// (καρτέλα από συσκευή-πελάτη, όπως η εισαγωγή 9/11)· η αρχειοθέτηση/επαναφορά δέχεται αιτιολογία (note). Οι ετικέτες ΔΕΝ αλλάζουν.
 const zlib = require("zlib");
 
 const TOKEN = process.env.T_ANALYSIS_TOKEN;
@@ -14,7 +17,7 @@ const OVERSEER = "6a98855ca06e41000bfae024";      // συσκευή «SAG Επο
 const E_CUST = "6af22b8790b4a2000cf7e0ed";         // Entity «ERP · Πελάτες»
 const E_AUDIT = "6af22b8b90b4a2000cf7e184";        // Entity «ERP · Ιστορικό»
 const E_OFF = "6af236dd90b4a2000cfadc76";         // Entity «ERP · Προσφορές»
-const VERSION = "erpRegistry v1.3 · 2026-11-09";
+const VERSION = "erpRegistry v1.4 · 2026-12-14";
 
 const KINDS = ["client", "partner", "test"];
 const STATUSES = ["active", "archived"];
@@ -147,9 +150,25 @@ async function runCommand(m) {
     if (!Object.keys(ch).length) return { ok: true, msg: "Καμία αλλαγή.", id: cur.id };
     const upd = Object.assign({ id: cur.id }, row, { version: Number(cur.version || 1) + 1, updated_by: actor });
     await editRows(E_CUST, [upd]);
-    await audit({ ref_type: "customer", ref_id: String(cur.id), action: op.split(".")[1], actor, changes: ch, note: "", cmd_id: cmd });
+    await audit({ ref_type: "customer", ref_id: String(cur.id), action: op.split(".")[1], actor, changes: ch, note: op === "customer.update" ? "" : trim(m.note, 500), cmd_id: cmd });
     const word = op === "customer.archive" ? "Αρχειοθετήθηκε" : op === "customer.restore" ? "Επανήλθε" : "Αποθηκεύτηκε";
     return { ok: true, msg: word + " ο πελάτης «" + (row.name || cur.name) + "» (" + Object.keys(ch).map((k) => LABEL[k] || k).join(", ") + ").", id: cur.id };
+  }
+  if (op === "customer.link_device") {
+    const did = String(m.device_id || "");
+    if (!/^[0-9a-f]{24}$/.test(did)) return { ok: false, msg: "Μη έγκυρη συσκευή." };
+    const taken = all.find((c) => String(c.legacy_device_id) === did && c.status !== "archived");
+    if (taken) return { ok: false, msg: "Η συσκευή έχει ήδη καρτέλα: «" + taken.name + "» (" + taken.code + ")." };
+    const d = (await clientDevices()).find((x) => String(x.id) === did);
+    if (!d) return { ok: false, msg: "Η συσκευή δεν είναι πελάτης στο TagoIO (ετικέτα isClient=yes)." };
+    const row = rowFromDevice(d);
+    const dv = dupVat(row.vat, null); if (dv) return { ok: false, msg: "Υπάρχει ήδη ενεργός πελάτης με ΑΦΜ " + row.vat + ": «" + dv.name + "»." };
+    row.code = nextCode(all); row.updated_by = actor;
+    await insertRows(E_CUST, [row]);
+    const fresh = (await allCustomers()).find((c) => c.code === row.code);
+    await audit({ ref_type: "customer", ref_id: fresh ? String(fresh.id) : row.code, action: "import", actor,
+      changes: { legacy_device_id: [null, did] }, note: "Καρτέλα από τη συσκευή-πελάτη του TagoIO «" + (d.name || "") + "».", cmd_id: cmd });
+    return { ok: true, msg: "Δημιουργήθηκε η καρτέλα «" + row.name + "» (" + row.code + ") από το TagoIO.", id: fresh ? fresh.id : null };
   }
   if (op === "customer.note") {
     const cur = byId(m.id); if (!cur) return { ok: false, msg: "Ο πελάτης δεν βρέθηκε." };
@@ -288,7 +307,10 @@ async function publish(extra) {
   const all = await allCustomers();
   const aud = await recentAudit(300);
   const offs = await allOffers().catch((e) => { console.log("ΠΡΟΣΦΟΡΕΣ|" + e.message); return []; });
-  const payload = { v: VERSION, t: new Date().toISOString(), offers: offs,
+  const tago = await clientDevices().then((ds) => ds.map((d) => ({ id: String(d.id), name: devTag(d, "name") || String(d.name || "").trim(),
+    vat: devTag(d, "vat"), email: devTag(d, "email"), phone: devTag(d, "phone"), created_at: d.created_at })))
+    .catch((e) => { console.log("TAGO|" + e.message); return null; });
+  const payload = { v: VERSION, t: new Date().toISOString(), offers: offs, tago,
     customers: all.map((c) => { const o = {}; for (const k of ["id", "code", "legacy_device_id", "version", "updated_by", "created_at", "updated_at"].concat(FIELDS)) o[k] = c[k]; return o; }),
     audit: aud.map((a) => ({ id: a.id, ref_type: a.ref_type, ref_id: a.ref_id, action: a.action, actor: a.actor, changes: a.changes, note: a.note, t: a.created_at })) };
   const z = zlib.deflateRawSync(Buffer.from(JSON.stringify(payload), "utf8")).toString("base64");
@@ -297,14 +319,29 @@ async function publish(extra) {
   if (extra) out.push(extra);
   await api(`/device/${OVERSEER}/data`, { method: "POST", body: JSON.stringify(out) });
   // Η Εποπτεία είναι immutable: τα παλιά στιγμιότυπα δεν σβήνονται (2 εγγραφές ανά εντολή, αμελητέο).
-  console.log(`ΔΗΜΟΣΙΕΥΣΗ|πελάτες=${all.length}|προσφορές=${offs.length}|ιστορικό=${aud.length}|bytes=${z.length}`);
+  console.log(`ΔΗΜΟΣΙΕΥΣΗ|πελάτες=${all.length}|προσφορές=${offs.length}|ιστορικό=${aud.length}|tago=${tago ? tago.length : "—"}|bytes=${z.length}`);
+}
+
+async function clientDevices() {
+  const devs = await api(`/device?amount=200&page=1&fields[]=id&fields[]=name&fields[]=tags&fields[]=created_at&filter[tags][0][key]=isClient&filter[tags][0][value]=yes`);
+  return Array.isArray(devs) ? devs : [];
+}
+const devTag = (d, k) => { const t = (d.tags || []).find((x) => x && x.key === k); return t ? String(t.value || "").trim() : ""; };
+function rowFromDevice(d) {
+  const vat = devTag(d, "vat").replace(/\s+/g, "");
+  const r = { name: (devTag(d, "name") || String(d.name || "").trim()).slice(0, 100), kind: "client", status: "active",
+    vat: vat.slice(0, 20), tax_office: devTag(d, "tab").slice(0, 60), email: devTag(d, "email").toLowerCase().slice(0, 100),
+    phone: devTag(d, "phone").slice(0, 30), contacts: [], labels: [], notes: "", legacy_device_id: String(d.id), version: 1,
+    activity: "", address: "", city: "", postcode: "", region: "", mobile: "", website: "", partner: "", source: "" };
+  if (vat && !afmValid(vat)) r.labels = ["ΑΦΜ προς έλεγχο"];
+  return r;
 }
 
 /* ── Εισαγωγή των συσκευών-πελατών (μία φορά) ────────────────────────────────────────────────────── */
 async function importLegacy() {
   const existing = await allCustomers();
   if (existing.some((c) => c.legacy_device_id)) return console.log("ΕΙΣΑΓΩΓΗ|ήδη έγινε — τίποτα");
-  const devs = await api(`/device?amount=200&page=1&fields[]=id&fields[]=name&fields[]=tags&fields[]=created_at&filter[tags][0][key]=isClient&filter[tags][0][value]=yes`);
+  const devs = await clientDevices();
   const tag = (d, k) => { const t = (d.tags || []).find((x) => x && x.key === k); return t ? String(t.value || "").trim() : ""; };
   let code = 0; const rows = [];
   for (const d of (devs || []).sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)))) {
