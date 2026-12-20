@@ -36,7 +36,7 @@ function run(core, sync, form, wid) {
   const f = []; const ok = (c, m) => { if (!c) f.push(m); };
   try {
     const K = load(core);
-    ok(K.SAG_KERNEL_VERSION === "v50.198 · 2026-12-20", "Ε έκδοση (" + K.SAG_KERNEL_VERSION + ")");
+    ok(K.SAG_KERNEL_VERSION === "v50.199 · 2026-12-20", "Ε έκδοση (" + K.SAG_KERNEL_VERSION + ")");
     // ── Α: ανάγνωση ──
     const zp = K._sagZonesParse(J([{ n: " Γκαζόν Β ", s: [IDA, IDB + ":2", "κακό"], c: [["c1", 500], ["c2"]] }, { n: "", c: [["c1"]] }, { n: "Χωρίς καλλιέργεια", s: [IDA], c: [] }, null]));
     ok(J(zp) === J([{ n: "Γκαζόν Β", s: [IDA, IDB + ":2"], c: [{ id: "c1", a: 500 }, { id: "c2", a: NaN }] }]), "Α1 καθαρισμός ζωνών (" + J(zp) + ")");
@@ -153,7 +153,8 @@ function run(core, sync, form, wid) {
     ok(rows && rows.length === 2 && rows[0].p.children[0].p.children === "Γκαζόν" && /21,4 % · 1\.500 λ$/.test(rows[0].p.children[1].p.children)
       && /— · — · μέσος αγρού/.test(rows[1].p.children[1].p.children) && rows[0].p.title === "Απαιτείται άρδευση", "W1 γραμμές ζωνών");
     ok(card(Jx, R(old, [{ n: "Α" }])) === null && card(Jx, {}) === null && card(Jx, R(now, [])) === null, "W2 παλιό/κενό: κρυφό");
-    ok(wid.includes('Hargreaves:"εκτίμηση από τις θερμοκρασίες"}[MT]||MT):"")})]})})(),sagZonesCard(e,re)]'), "W3 μέσα στην κάρτα «Άρδευση»");
+    // T-FARMER-REPORT-01 (20/12): μετά τις ζώνες μπαίνει μόνο το κουμπί «Πότισα» — οι ζώνες μένουν μέσα στην κάρτα.
+    ok(/Hargreaves:"εκτίμηση από τις θερμοκρασίες"\}\[MT\]\|\|MT\):""\)\}\)\]\}\)\}\)\(\),sagZonesCard\(e,re\)(,e\.jsx\(SagIrrBtn,\{\}\))?\]/.test(wid), "W3 μέσα στην κάρτα «Άρδευση»");
   } catch (e) { f.push("εκτέλεση: " + (e && e.stack || e)); }
   return f;
 }
