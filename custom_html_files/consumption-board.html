@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="el">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Κατανάλωση TagoIO</title>
+<!--
+  T-CONSUMPTION-01 (22/12/2026) · ΜΟΝΟ προβολή. Αίτημα Μιχάλη: καρτέλα «Κατανάλωση» στην Εποπτεία Συστήματος.
+  Διαβάζει consumption_chunk / consumption_summary από τη συσκευή «SAG Εποπτεία» (6a98855ca06e41000bfae024),
+  που γράφει μία φορά την ημέρα το analysis consumptionDaily. Δεν στέλνει τίποτα πίσω.
+  Το αρχείο είναι δημόσιο (TagoIO Files): ΔΕΝ περιέχει ονόματα, τιμές ή στοιχεία πελατών — όλα έρχονται από τα δεδομένα.
+-->
+<style>
+:root{
+  --bg:#f7f9fc; --ink:#1a2b3c; --muted:#6c7a89; --line:#e8eef3; --card:#fff;
+  --green:#2ecc71; --orange:#e67e22; --orange-bg:#fdf1e6; --red:#c0392b; --red-bg:#fdecea;
+  --blue:#2f6feb; --blue-bg:#eaf1fe; --bar:#7aa7f5;
+}
+*{box-sizing:border-box}
+body{margin:0; padding:16px; background:var(--bg); color:var(--ink);
+  font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif; font-size:14px; min-height:100vh; overflow-y:auto}
+.wrap{width:100%; max-width:1300px; margin:0 auto}
+h1{font-size:20px; margin:0 0 4px}
+.sub{color:var(--muted); font-size:13px; margin:0 0 12px}
+.tiles{display:flex; gap:10px; flex-wrap:wrap; margin-bottom:12px}
+.tile{background:var(--card); border:1px solid var(--line); border-radius:12px; padding:10px 14px; min-width:150px; flex:1}
+.tile .n{font-size:22px; font-weight:700; line-height:1.15}
+.tile .l{color:var(--muted); font-size:12px}
+.meter{height:6px; background:var(--line); border-radius:4px; margin-top:6px; overflow:hidden}
+.meter i{display:block; height:100%; background:var(--blue)}
+.meter i.w{background:var(--orange)} .meter i.f{background:var(--red)}
+.note{background:var(--blue-bg); border-radius:10px; padding:8px 12px; font-size:12.5px; margin-bottom:12px; line-height:1.45}
+.bar{display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:10px}
+.seg button{border:1px solid var(--line); background:var(--card); padding:6px 12px; cursor:pointer; font-size:13px}
+.seg button:first-child{border-radius:8px 0 0 8px} .seg button:last-child{border-radius:0 8px 8px 0}
+.seg button.on{background:var(--blue); color:#fff; border-color:var(--blue)}
+input[type=search]{border:1px solid var(--line); border-radius:8px; padding:6px 10px; min-width:220px; font-size:13px}
+table{width:100%; border-collapse:collapse; background:var(--card); border:1px solid var(--line); border-radius:12px; overflow:hidden}
+th,td{padding:6px 8px; border-bottom:1px solid var(--line); text-align:left; vertical-align:top}
+th{font-size:12px; color:var(--muted); font-weight:600; cursor:pointer; user-select:none; white-space:nowrap; background:#fbfcfe}
+td.r,th.r{text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap}
+tr.grp{cursor:pointer} tr.grp:hover{background:#f3f7fd}
+tr.sub td{background:#fafbfd; font-size:12.5px}
+.badge{display:inline-block; padding:1px 6px; border-radius:6px; font-size:11.5px; margin:1px 2px 1px 0; background:var(--line)}
+.badge.o{background:var(--orange-bg); color:#9a5212} .badge.rd{background:var(--red-bg); color:var(--red)} .badge.b{background:var(--blue-bg); color:#1d4fb8}
+.hb{display:inline-block; height:8px; background:var(--bar); border-radius:3px; vertical-align:middle; margin-right:6px}
+.muted{color:var(--muted)} .mono{font-family:ui-monospace,Consolas,monospace; font-size:12px}
+.empty{padding:30px; text-align:center; color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Κατανάλωση TagoIO ανά αγρό και συσκευή</h1>
+  <p class="sub" id="sub">Φόρτωση…</p>
+  <div class="tiles" id="tiles"></div>
+  <div class="note" id="note">
+    <b>Πώς διαβάζεται.</b> «Είσοδος/ημέρα» = μέσος όρος των τελευταίων 7 ημερών των εγγραφών που έστειλε η συσκευή (χρεώνονται στο όριο εισόδου).
+    «Αποθηκευμένες» = εγγραφές που κρατά σήμερα (χρεώνονται στο όριο αποθήκευσης· εξαρτώνται από τη διάρκεια διατήρησης).
+    Όργανο που ανήκει σε περισσότερους αγρούς μοιράζεται ισόποσα σε αυτούς. Οι αναγνώσεις (Data Output) δεν δίνονται ανά συσκευή από την πλατφόρμα — φαίνονται μόνο συνολικά επάνω.
+    Η εικόνα ανανεώνεται μία φορά την ημέρα. <span class="badge o">διαφορετικό</span> = ρυθμός ή διατήρηση που διαφέρει από τα υπόλοιπα όργανα του ίδιου τύπου.
+  </div>
+  <div class="bar">
+    <div class="seg" id="seg">
+      <button data-v="fld" class="on">Ανά αγρό</button><button data-v="dev">Ανά συσκευή</button><button data-v="typ">Ανά τύπο οργάνου</button>
+    </div>
+    <input type="search" id="q" placeholder="Αναζήτηση αγρού ή συσκευής…" />
+  </div>
+  <div id="out"><div class="empty">Δεν υπάρχει ακόμη ημερήσια εικόνα.</div></div>
+</div>
+<script src="https://admin.tago.io/dist/custom-widget.min.js"></script>
+<script>
+var state = { rows:{}, dev:[], fld:[], sum:null, time:null, view:'fld', q:'', sort:{ fld:['in',-1], dev:['in',-1], typ:['in',-1] }, open:{} };
+function $(id){ return document.getElementById(id); }
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]; }); }
+function fmt(n, d){ if (n == null || !isFinite(n)) return '—'; return Number(n).toLocaleString('el-GR', { maximumFractionDigits: d || 0 }); }
+function fmtM(n){ if (n == null || !isFinite(n)) return '—'; return n >= 1e6 ? fmt(n / 1e6, 2) + ' εκατ.' : n >= 1e4 ? fmt(n / 1e3, 1) + ' χιλ.' : fmt(n); }
+function age(iso){ if (!iso) return 'ποτέ'; var h = (Date.now() - new Date(iso).getTime()) / 36e5; if (!isFinite(h)) return 'ποτέ';
+  if (h < 1) return 'πριν ' + Math.max(1, Math.round(h * 60)) + '′'; if (h < 48) return 'πριν ' + Math.round(h) + ' ω'; return 'πριν ' + Math.round(h / 24) + ' ημ.'; }
+function ret(r){ if (r === 'mut') return 'μεταβλητή'; var m = /^(\d+)([a-z])?$/.exec(String(r || '')); if (!m) return r || '—';
+  return m[1] + ' ' + ({ d:'ημ.', w:'εβδ.', m:'μήνες', y:'έτη', q:'τρίμ.' }[m[2]] || m[2] || ''); }
+function perDay(x){ return x.c7 == null ? null : x.c7 / 7; }
+
+/* ── εισαγωγή: κρατάμε τη νεότερη ΠΛΗΡΗ ομάδα (όλα τα κομμάτια + περίληψη) ── */
+function ingest(rows){
+  rows.forEach(function(r){ if (r && (r.variable === 'consumption_chunk' || r.variable === 'consumption_summary')) state.rows[r.id || (r.variable + '|' + r.group + '|' + r.value)] = r; });
+  var groups = {};
+  Object.keys(state.rows).forEach(function(k){ var r = state.rows[k], g = String(r.group || ''); if (!g) return;
+    var G = groups[g] || (groups[g] = { parts:{}, sum:null });
+    if (r.variable === 'consumption_summary') G.sum = r; else G.parts[Number(r.metadata && r.metadata.part)] = r; });
+  var best = null;
+  Object.keys(groups).sort(function(a, b){ return Number(b) - Number(a); }).some(function(g){
+    var G = groups[g]; if (!G.sum) return false; var n = Number(G.sum.metadata && G.sum.metadata.parts) || 0;
+    for (var p = 0; p < n; p++) if (!G.parts[p]) return false; best = G; best.n = n; return true; });
+  if (!best) return;
+  var dev = [], fld = [];
+  for (var p = 0; p < best.n; p++) { var md = best.parts[p].metadata || {}; if (md.kind === 'fld') fld = fld.concat(md.items || []); else dev = dev.concat(md.items || []); }
+  state.dev = dev; state.fld = fld; state.sum = best.sum.metadata || {}; state.time = best.sum.time;
+  derive();
+}
+
+/* ── παράγωγα: ανά αγρό (μοιρασμένα), ανά τύπο, σημάδια ανομοιομορφίας ── */
+function mode(arr){ var c = {}, b = null; arr.forEach(function(v){ c[v] = (c[v] || 0) + 1; if (b == null || c[v] > c[b]) b = v; }); return b; }
+function rateClass(x){ var d = perDay(x); return d == null ? null : Math.round(d / 24); }   // εγγραφές/ώρα, στρογγυλεμένο
+function derive(){
+  var byT = {};
+  state.dev.forEach(function(x){ var t = x.t || '(χωρίς τύπο)'; (byT[t] = byT[t] || []).push(x); });
+  state.types = Object.keys(byT).map(function(t){
+    var L = byT[t], live = L.filter(function(x){ return x.c7 > 0; });
+    var rm = mode(live.map(function(x){ return x.r; })), hm = null;
+    if (live.length >= 3) { var rates = live.map(function(x){ return perDay(x); }).sort(function(a, b){ return a - b; }); hm = rates[Math.floor(rates.length / 2)]; }
+    L.forEach(function(x){ x.odd = [];
+      if (live.length >= 3 && rm && x.r !== rm && x.c7 > 0) x.odd.push('διατήρηση ' + ret(x.r) + ' (οι περισσότεροι ' + ret(rm) + ')');
+      if (hm && x.c7 > 0 && t !== 'field' && t !== '(χωρίς τύπο)') { var q = perDay(x) / hm; if (q > 1.6 || q < 0.6) x.odd.push('ρυθμός ×' + fmt(q, 1) + ' του συνήθους'); } });
+    var rets = {}; L.forEach(function(x){ rets[ret(x.r)] = (rets[ret(x.r)] || 0) + 1; });
+    return { t:t, n:L.length, live:live.length, in:L.reduce(function(a, x){ return a + (perDay(x) || 0); }, 0), s:L.reduce(function(a, x){ return a + (x.s || 0); }, 0),
+      med:hm, rets:rets, odd:L.filter(function(x){ return x.odd.length; }).length };
+  });
+  var F = state.fld.map(function(f, k){ return { k:k, n:f.n, c:f.c, h:false, devs:[], in:0, s:0 }; });
+  var none = { k:-1, n:'Χωρίς αγρό (αποθήκη, σύστημα, πύλες)', c:'', devs:[], in:0, s:0 };
+  state.dev.forEach(function(x){ var fs = x.f || []; if (!fs.length) { none.devs.push(x); none.in += perDay(x) || 0; none.s += x.s || 0; return; }
+    fs.forEach(function(k){ var f = F[k]; if (!f) return; f.devs.push(x); f.in += (perDay(x) || 0) / fs.length; f.s += (x.s || 0) / fs.length; if (x.h) f.h = true; }); });
+  state.fieldsAgg = F.concat([none]);
+}
+
+/* ── απόδοση ── */
+function tiles(){
+  var S = state.sum || {}, T = S.totals || {}, A = S.account || {}, L = A.limit || {}, U = A.used || {};
+  function acc(lbl, key){ var l = Number(L[key] || (key === 'data_records' ? L.data : 0)), u = Number(U[key] || (key === 'data_records' ? U.data : 0));
+    if (!l) return ''; var p = 100 * u / l, c = p >= 95 ? 'f' : p >= 80 ? 'w' : '';
+    return '<div class="tile"><div class="n">' + fmt(p) + ' %</div><div class="l">' + lbl + ': ' + fmtM(u) + ' από ' + fmtM(l) + '</div><div class="meter"><i class="' + c + '" style="width:' + Math.min(100, p) + '%"></i></div></div>'; }
+  $('tiles').innerHTML =
+    '<div class="tile"><div class="n">' + fmt(T.in7avg) + '</div><div class="l">εγγραφές εισόδου / ημέρα (μέσος 7 ημ.) · 24ω: ' + fmt(T.in24) + '</div></div>' +
+    '<div class="tile"><div class="n">' + fmtM(T.stored) + '</div><div class="l">αποθηκευμένες εγγραφές σε ' + fmt(T.devices) + ' συσκευές</div></div>' +
+    '<div class="tile"><div class="n">' + fmt(T.fields) + '</div><div class="l">αγροί · ' + fmt(T.silent30) + ' συσκευές σιωπηλές > 30 ημ.</div></div>' +
+    acc('Είσοδος μήνα', 'input') + acc('Αναγνώσεις μήνα', 'output') + acc('Αποθήκευση', 'data_records');
+}
+function hb(v, max){ return '<span class="hb" style="width:' + Math.round(80 * (max ? v / max : 0)) + 'px"></span>'; }
+function th(key, lbl, r){ var s = state.sort[state.view]; return '<th class="' + (r ? 'r' : '') + '" data-k="' + key + '">' + lbl + (s[0] === key ? (s[1] < 0 ? ' ▾' : ' ▴') : '') + '</th>'; }
+function sorter(get){ var s = state.sort[state.view]; return function(a, b){ var x = get(a, s[0]), y = get(b, s[0]); if (typeof x === 'string' || typeof y === 'string') return s[1] * String(x || '').localeCompare(String(y || ''), 'el'); return s[1] * ((x || 0) - (y || 0)); }; }
+function match(txt){ return !state.q || String(txt).toLowerCase().indexOf(state.q) >= 0; }
+function devRow(x, cls){
+  var fl = (x.f || []).map(function(k){ return state.fld[k] ? esc(state.fld[k].n) : '?'; }).join(' · ');
+  var badges = (x.odd || []).map(function(o){ return '<span class="badge o" title="' + esc(o) + '">διαφορετικό: ' + esc(o) + '</span>'; }).join('') +
+    ((x.f || []).length > 1 ? '<span class="badge b">σε ' + x.f.length + ' αγρούς</span>' : '') + (x.e ? '<span class="badge rd">δεν μετρήθηκε</span>' : '') +
+    (!x.l || (Date.now() - new Date(x.l).getTime()) > 30 * 864e5 ? '<span class="badge rd">σιωπηλή</span>' : '');
+  return '<tr class="' + (cls || '') + '"><td>' + esc(x.n) + '<div>' + badges + '</div></td><td>' + esc((x.t || '').toUpperCase()) + '</td><td>' + esc(ret(x.r)) + '</td>' +
+    '<td class="muted">' + fl + '</td><td class="r">' + fmt(perDay(x)) + '</td><td class="r">' + fmt(x.c24) + '</td><td class="r">' + fmt(x.s) + '</td><td class="muted">' + age(x.l) + '</td></tr>';
+}
+function render(){
+  tiles();
+  if (!state.sum) return;
+  var T = (state.sum.totals || {}), w = state.sum.window || {};
+  $('sub').textContent = 'Εικόνα ' + new Date(state.time).toLocaleString('el-GR', { hour12:false }) + ' (ώρα Ελλάδας) · παράθυρο μέσου όρου 7 ημερών έως ' + (w.to ? new Date(w.to).toISOString().slice(0, 16).replace('T', ' ') + ' UTC' : '—') +
+    (T.errors ? ' · ' + T.errors + ' συσκευές δεν μετρήθηκαν' : '');
+  var h = '';
+  if (state.view === 'fld') {
+    var L = state.fieldsAgg.filter(function(f){ return match(f.n + ' ' + f.c + ' ' + f.devs.map(function(x){ return x.n; }).join(' ')); });
+    var max = Math.max.apply(null, L.map(function(f){ return f.in; }).concat([1])), tot = state.fieldsAgg.reduce(function(a, f){ return a + f.in; }, 0);
+    L.sort(sorter(function(f, k){ return k === 'n' ? f.n : k === 'c' ? f.c : k === 'nd' ? f.devs.length : k === 's' ? f.s : f.in; }));
+    h = '<table><thead><tr>' + th('n', 'Αγρός') + th('c', 'Πελάτης') + th('nd', 'Συσκευές', 1) + th('in', 'Είσοδος / ημέρα', 1) + '<th class="r">Μερίδιο</th>' + th('s', 'Αποθηκευμένες', 1) + '</tr></thead><tbody>';
+    L.forEach(function(f){
+      var key = 'f' + f.k, op = state.open[key];
+      h += '<tr class="grp" data-o="' + key + '"><td>' + (op ? '▾ ' : '▸ ') + esc(f.n) + (f.h ? ' <span class="badge">ξενοδοχείο</span>' : '') + '</td><td>' + esc(f.c) + '</td><td class="r">' + f.devs.length + '</td>' +
+        '<td class="r">' + hb(f.in, max) + fmt(f.in) + '</td><td class="r">' + fmt(tot ? 100 * f.in / tot : 0, 1) + ' %</td><td class="r">' + fmtM(f.s) + '</td></tr>';
+      if (op) { h += '<tr class="sub"><td colspan="6"><table><thead><tr><th>Συσκευή</th><th>Τύπος</th><th>Διατήρηση</th><th>Αγροί</th><th class="r">Είσοδος/ημ.</th><th class="r">24ω</th><th class="r">Αποθηκευμένες</th><th>Τελευταία</th></tr></thead><tbody>';
+        f.devs.slice().sort(function(a, b){ return (perDay(b) || 0) - (perDay(a) || 0); }).forEach(function(x){ h += devRow(x); }); h += '</tbody></table></td></tr>'; }
+    });
+    h += '</tbody></table>';
+  } else if (state.view === 'dev') {
+    var D = state.dev.filter(function(x){ return match(x.n + ' ' + x.t + ' ' + (x.f || []).map(function(k){ return state.fld[k] ? state.fld[k].n + ' ' + state.fld[k].c : ''; }).join(' ')); });
+    D.sort(sorter(function(x, k){ return k === 'n' ? x.n : k === 't' ? x.t : k === 'r' ? x.r : k === 'c24' ? x.c24 : k === 's' ? x.s : k === 'l' ? -new Date(x.l || 0).getTime() : perDay(x); }));
+    h = '<table><thead><tr>' + th('n', 'Συσκευή') + th('t', 'Τύπος') + th('r', 'Διατήρηση') + '<th>Αγροί</th>' + th('in', 'Είσοδος / ημέρα', 1) + th('c24', 'Τελευταίο 24ωρο', 1) + th('s', 'Αποθηκευμένες', 1) + th('l', 'Τελευταία είσοδος') + '</tr></thead><tbody>';
+    D.forEach(function(x){ h += devRow(x); });
+    h += '</tbody></table>';
+  } else {
+    var Y = state.types.filter(function(y){ return match(y.t); });
+    Y.sort(sorter(function(y, k){ return k === 't' ? y.t : k === 'n' ? y.n : k === 's' ? y.s : k === 'odd' ? y.odd : y.in; }));
+    h = '<table><thead><tr>' + th('t', 'Τύπος οργάνου') + th('n', 'Συσκευές', 1) + th('in', 'Είσοδος / ημέρα', 1) + '<th class="r">Συνήθης ανά όργανο</th>' + th('s', 'Αποθηκευμένες', 1) + '<th>Διατήρηση</th>' + th('odd', 'Διαφορετικά', 1) + '</tr></thead><tbody>';
+    Y.forEach(function(y){
+      var rs = Object.keys(y.rets).map(function(r){ return '<span class="badge' + (Object.keys(y.rets).length > 1 ? ' o' : '') + '">' + esc(r) + ' ×' + y.rets[r] + '</span>'; }).join(' ');
+      h += '<tr><td>' + esc(y.t.toUpperCase()) + '</td><td class="r">' + y.n + (y.live < y.n ? ' <span class="muted">(' + y.live + ' ενεργές)</span>' : '') + '</td><td class="r">' + fmt(y.in) + '</td>' +
+        '<td class="r">' + (y.med ? fmt(y.med) : '—') + '</td><td class="r">' + fmtM(y.s) + '</td><td>' + rs + '</td>' +
+        '<td class="r">' + (y.odd ? '<span class="badge o">' + y.odd + '</span>' : '0') + '</td></tr>';
+    });
+    h += '</tbody></table><p class="muted" style="font-size:12px">«Συνήθης ανά όργανο» = διάμεσος εγγραφών/ημέρα των ενεργών οργάνων του τύπου· μία εγγραφή = μία μεταβλητή, άρα δεν δείχνει μόνη της το διάστημα αποστολής (π.χ. ο S2120 στέλνει ~11 μεταβλητές ανά πακέτο). Ο ρυθμός των συσκευών-αγρών δεν συγκρίνεται.</p>';
+  }
+  $('out').innerHTML = h;
+}
+document.addEventListener('click', function(e){
+  var b = e.target.closest('#seg button'); if (b) { state.view = b.getAttribute('data-v'); [].forEach.call(document.querySelectorAll('#seg button'), function(x){ x.classList.toggle('on', x === b); }); render(); return; }
+  var t = e.target.closest('th[data-k]'); if (t) { var s = state.sort[state.view], k = t.getAttribute('data-k'); state.sort[state.view] = [k, s[0] === k ? -s[1] : (k === 'n' || k === 'c' || k === 't' ? 1 : -1)]; render(); return; }
+  var g = e.target.closest('tr.grp'); if (g) { var o = g.getAttribute('data-o'); state.open[o] = !state.open[o]; render(); }
+});
+$('q').addEventListener('input', function(){ state.q = this.value.trim().toLowerCase(); render(); });
+function flatten(d){ var rows = []; if (Array.isArray(d)) d.forEach(function(x){ if (x && Array.isArray(x.result)) rows = rows.concat(x.result); else if (x && x.variable) rows.push(x); }); return rows; }
+if (window.TagoIO && window.TagoIO.ready) {
+  window.TagoIO.onStart(function(w){ try { if (w && Array.isArray(w.data)) ingest(flatten(w.data)); } catch (_e) {} render(); });
+  window.TagoIO.onRealtime(function(d){ try { ingest(flatten(d)); render(); } catch (_e) {} });
+  window.TagoIO.ready();
+} else if (window.CONS_MOCK) { ingest(window.CONS_MOCK); render(); }
+else { $('sub').textContent = 'Η σελίδα δεν τρέχει μέσα στο TagoIO — δεν υπάρχουν δεδομένα.'; }
+</script>
+</body>
+</html>
