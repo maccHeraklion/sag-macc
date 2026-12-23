@@ -12,13 +12,13 @@ const REPO_RAW = "https://raw.githubusercontent.com/maccHeraklion/sag-macc";
 
 let DRY_RUN = true, ONLY = "", SC_COMMIT = "", SC_SHA = "";   // commit/sha256 από το scope: μόνο για εργασία που δεν τα έχει ακόμη (ημερολόγιο)
 try { const sc = JSON.parse(process.env.T_ANALYSIS_DATA || "null"); const o = Array.isArray(sc) ? sc[0] : sc; if (o && (o.dry === false || String(o.dry) === "false")) DRY_RUN = false; if (o && typeof o.only === "string") ONLY = o.only; if (o && /^[0-9a-f]{40}$/.test(String(o.commit || "")) && /^[0-9a-f]{64}$/.test(String(o.sha256 || ""))) { SC_COMMIT = o.commit; SC_SHA = o.sha256; } } catch (e) { /* dry */ }
-const TASKS = [   // gatewayLiveness: ο ζωντανός πρέπει να είναι ο προηγούμενος του git (f73d163) · system-map.html: ΝΕΟ αρχείο · ημερολόγιο: SC-0045 → SC-0046
+const TASKS = [   // 2ος γύρος 23/12: gatewayLiveness ΗΔΗ ανέβηκε 17:11 UTC (τρέχε με only:"system") · system-map.html: διόρθωση διατύπωσης · ημερολόγιο: SC-0045 → SC-0046
   { kind: "analysis", id: "6aaec78ecaa1f0000cb2064c", path: "analysis/gatewayLiveness.js", eol: "lf", language: "node", commit: "ccb985aa5cf8cc2027093aabb2cf7b35ea380439",
     sha256: "9496fba9ad82b124f1dc1ba0add30c7c7b9d014d9339d3a5e4d0a90c7b50d59e", expectLiveBefore: "c3a51bd6203781a61e8fddc54b388ac99ccffcc764394d4dd5a407805e513e35" },
-  { kind: "file", target: "html_files/system-map.html", path: "custom_html_files/system-map.html", eol: "lf", contentType: "text/html", commit: "ccb985aa5cf8cc2027093aabb2cf7b35ea380439",
-    sha256: "89e9b4767eaffc3ccec2e9ec4180bbb8f9987e0fcc553b24f5f6019b0003e7be" },
-  { kind: "file", target: "html_files/sag-changelog.json", path: "changelog/system_changelog.json", eol: "lf", contentType: "application/json", commit: "__COMMIT_CHANGELOG__",
-    sha256: "__SHA_CHANGELOG__", expectLiveBefore: "7a90a74ee41f929e65d4db600615da350f0559f2dd3570ffc17308f3ce276e06" },
+  { kind: "file", target: "html_files/system-map.html", path: "custom_html_files/system-map.html", eol: "lf", contentType: "text/html", commit: "cdeb745b81b5778555f64de32cd3a57872e7f7b4",
+    sha256: "b952e06d91cf7bffbdec386c17639bb7bbdfd45442501da8a695e29dd92d5c0b", expectLiveBefore: "89e9b4767eaffc3ccec2e9ec4180bbb8f9987e0fcc553b24f5f6019b0003e7be" },
+  { kind: "file", target: "html_files/sag-changelog.json", path: "changelog/system_changelog.json", eol: "lf", contentType: "application/json", commit: "cdeb745b81b5778555f64de32cd3a57872e7f7b4",
+    sha256: "a3ed95dcce53066da9204e0b4b1faf3ca6f2733ae7a76b2e6420f0a39cf9ca9f", expectLiveBefore: "7a90a74ee41f929e65d4db600615da350f0559f2dd3570ffc17308f3ce276e06" },
 ];
 
 const sha = (b) => crypto.createHash("sha256").update(b).digest("hex");
