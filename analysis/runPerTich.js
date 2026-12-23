@@ -5,7 +5,8 @@ var import_sdk = require("@tago-io/sdk");
 const moment = require('moment-timezone');
 
 // ═══ ΕΚΔΟΣΗ ΠΥΡΗΝΑ — ενημερώνεται ΜΟΝΟ εδώ, σε κάθε νέα έκδοση ═══
-const SAG_KERNEL_VERSION = 'v50.200 · 2026-12-23';   // T-MONITOR-01 (σκοπός «μόνο μετρήσεις»: αγρός πελάτη χωρίς καλλιέργεια με ετικέτα field_purpose=monitoring δεν χρεώνεται κενά ρύθμισης στον πίνακα στόλου· κανένας υπολογισμός αγρού δεν αλλάζει) · T-FARMER-REPORT-01 (κουμπιά «Βρήκα προσβολή» και «Πότισα»: καταγράφονται στο ημερολόγιο του αγρού, χωρίς επίδραση στους υπολογισμούς) · T-DORMANT-IRR-01 (φυλλοβόλα σε χειμερινό λήθαργο στο ύπαιθρο: η άρδευση δεν βγάζει δόση ούτε ημερήσια ειδοποίηση και η κάρτα καταπόνησης λέει «Λήθαργος»· ο δείκτης IPSI, το BPI και οι ασθένειες αμετάβλητα) · T-ALERT-EPISODE-01 (ειδοποιήσεις κινδύνου και οργάνου: μία ανά ασθένεια/όργανο ανά επεισόδιο — νέα μόνο αν δεν ήταν παρόν τις τελευταίες 7 ημέρες, όχι σε κάθε αλλαγή του συνόλου) · T-RAIN-STEP-01 (σταθμοί χωρίς μετρητή: το άθροισμα του rain_height = ένταση × 5/60 πολλαπλασιάζεται με βήμα/5 — οι σταθμοί των 10΄ έδιναν τη μισή βροχή στα 24ωρα και ωριαία αθροίσματα· σταθμοί 5΄ αμετάβλητοι) · T-DIAG-CARRY-01 (η ημερήσια διαγνωστική έμενε ωριαία από τις 9/11: η φόρτωση της κατάστασης πετούσε τους δακτυλίους hx/lx και ο κανόνας «λείπει το hx» ξαναδιάβαζε 400 δείγματα + 20 ημέρες «max» κάθε ώρα — ~14.700 εγγραφές/ώρα· τώρα οι δακτύλιοι ταξιδεύουν, ίδια αποτελέσματα) · T-READMETER-01 (μετρητής εγγραφών ανά είδος ανάγνωσης — μόνο καταγραφή, κανένα αποτέλεσμα δεν αλλάζει) · T-WETHALF-01 (υγρή ώρα = τουλάχιστον τα μισά δείγματα της ώρας υγρά, όπως εγκρίθηκε 7/11· αποσύρεται το «οποιοδήποτε δείγμα» του v50.189) · T-LEAF-FALLBACK-01 (όταν σιωπά ο σταθμός αλλά ο αισθητήρας φύλλου είναι φρέσκος: οι ασθένειες υγρού φύλλου μετρούν ώρες με τη θερμοκρασία φύλλου όταν το φύλλο είναι μετρημένα βρεγμένο· στεγνό = διατήρηση, ωίδια σε παύση) · T-CASE-SEED-02 (οι αναδρομικές ειδοποιήσεις της 9/11 ταξιδεύουν μέσα στον πυρήνα με κλειδί το αποτύπωμα της ταυτότητας του αγρού — όχι ταυτότητες στο δημόσιο αποθετήριο, καμία εγγραφή σε συσκευές από έξω· εφάπαξ ανά αγρό με σφραγίδα) · T-LEAF-DISAGREE-01 (σκιασμένος αισθητήρας φύλλου που μένει στεγνός ενώ ο αέρας δείχνει δρόσο ≥ 3 ώρες σε 2 από τις 10 τελευταίες νύχτες δεν ακυρώνει την εκτίμηση· ένδειξη βλάβης) · T-CASE-SEED-01 (εφάπαξ αναδρομικό άνοιγμα ειδοποιήσεων από επανάληψη ιστορικού με τους τρέχοντες κανόνες, μέσα από την ανάγνωση δηλώσεων) · T-NOSILENT-CARD-01 (κάθε ασθένεια της καλλιέργειας έχει πάντα κάρτα· όσες δεν υπολογίζονται λένε γιατί) · T-RH-CEILING-01 (υγρασιόμετρο που σταματά πριν τον κορεσμό: ανίχνευση από τα ημερήσια μέγιστα 21 ημερών, διόρθωση ΜΟΝΟ για τις ασθένειες, ένδειξη βλάβης οργάνου) · T-LEAF-STUCKDRY-01 (αισθητήρας φύλλου που δεν δείχνει ποτέ νερό ≥ 5 ημέρες δεν ακυρώνει την εκτίμηση διαβροχής· ένδειξη βλάβης) · T-DOWNY-REPEAT-01 (περονόσποροι: ανοιχτή ειδοποίηση με ευνοϊκές συνθήκες πάνω από 2 ημέρες και χωρίς προστασία → «Σοβαρός — ψεκάστε προληπτικά») · T-LEAFHOUR-WIRE-01 (το μέγιστο υγρασίας φύλλου της ώρας διαβάζεται πραγματικά για τον αισθητήρα φύλλου) · T-APPROVAL-01 (SIVANTO PRIME από την έγκριση ΥΠΑΑΤ 14670: ουσία flupyradifurone, πίνακας χρήσεων ανά καλλιέργεια, PHI ανά καλλιέργεια από την έγκριση, συνώνυμα δηλώσεων) · T-PHASE1-01 (εποχικά παράθυρα εντόμων και ασθενειών ελιάς, θερινή παύση δάκου, ώρες διαβροχής ανά θερμοκρασία με κλάσεις, ευπάθεια ουδέτερη, προστασία ψεκασμού ως το μεσοδιάστημα, τζιτζικάκια + ανθράκνωση κολοκυνθοειδών + C. coccodes) · T-PHASE0B-01 (ώρα υγρή από ΟΛΑ τα δείγματα του αισθητήρα φύλλου, διαβροχή φύλλων σε θερμοκήπιο, πύλη ξενιστή ανά θέση καλλιέργειας) · T-PHASE0-01 (σφάλματα: ώρα βροχής και όριο RH, κρίση σκιάς στα μεσάνυχτα, αισθητήρας φύλλου εκτός χώρου ή με μηδενικά, ώρες στο κείμενο, διπλή μέτρηση μυκήτων) · T-BOTRYTIS-HOSTS-01 (βοτρύτης: +σταφίδα, αγγούρι, κολοκύθι, μελιτζάνα, πατάτα, λάχανο, ροδακινιά — μόνο ξενιστές) · T-SOILWOUND-01 (μελάνωση και γομμώσεις στο εδαφογενές μοντέλο, έλκος καστανιάς σε μοντέλο πληγών) · T-LITVALUES-01 (τιμές βιβλιογραφίας: αλτερνάρια, ωίδια, φώμοψη, ανθράκνωση + παράθυρα ΠΚΠΦΠ Ηρακλείου) · T-NONFOLIAR-01 (7 ασθένειες ριζών/φλοιού εκτός μηχανής φύλλου) · T-RH-CAP-90-01 (όριο RH ≤ 90 για ασθένειες υγρού φύλλου) · T-LEAFWET-RH-01 (μετρημένο υγρό φύλλο υπερισχύει του ορίου RH· περονόσποροι/βοτρύτης: επιθεώρηση) · T-MILDEW-INSPECT-01 (ωίδιο: επιθεώρηση αντί εντολής ψεκασμού) · T-ECE-NOFALLBACK-01 (χωρίς εφεδρεία ×2,5) · T-COVERED-WX-01 (κείμενα παγετού/καύσωνα σε θερμοκήπιο) · T-WAVE1-01 (κείμενο σόνδας, χρώμα αναστολής βροχής) · T-ZONES-01b (λίστα σονδών ημερήσια) · T-ZONES-01 (ζώνες άρδευσης, φάση 1) · T-DEPTH1-03 (δύο σημεία στο ίδιο βάθος) · T-DEPTH1-02 (θύρα σόνδας με ένα βάθος) · T-DEPTH1-01 (ένα βάθος αισθητήρα με δήλωση) ·   // T-SHADOW-HOUR-01 (σκιώδες, καμία αλλαγή συμβουλής) ·   // T-EC-LABEL-01: «Νερό ρίζας/πόρων» → «EC στη ρίζα» (μόνο κείμενα)
+const SAG_KERNEL_VERSION = 'v50.201 · 2026-12-23';   // T-ZONECARD-01 (σκιώδης «ζώνη του παραγωγού» σε καλυμμένους αγρούς — καμία αλλαγή στην κάρτα)
+// Προηγούμενη: 'v50.200 · 2026-12-23';   // T-MONITOR-01 (σκοπός «μόνο μετρήσεις»: αγρός πελάτη χωρίς καλλιέργεια με ετικέτα field_purpose=monitoring δεν χρεώνεται κενά ρύθμισης στον πίνακα στόλου· κανένας υπολογισμός αγρού δεν αλλάζει) · T-FARMER-REPORT-01 (κουμπιά «Βρήκα προσβολή» και «Πότισα»: καταγράφονται στο ημερολόγιο του αγρού, χωρίς επίδραση στους υπολογισμούς) · T-DORMANT-IRR-01 (φυλλοβόλα σε χειμερινό λήθαργο στο ύπαιθρο: η άρδευση δεν βγάζει δόση ούτε ημερήσια ειδοποίηση και η κάρτα καταπόνησης λέει «Λήθαργος»· ο δείκτης IPSI, το BPI και οι ασθένειες αμετάβλητα) · T-ALERT-EPISODE-01 (ειδοποιήσεις κινδύνου και οργάνου: μία ανά ασθένεια/όργανο ανά επεισόδιο — νέα μόνο αν δεν ήταν παρόν τις τελευταίες 7 ημέρες, όχι σε κάθε αλλαγή του συνόλου) · T-RAIN-STEP-01 (σταθμοί χωρίς μετρητή: το άθροισμα του rain_height = ένταση × 5/60 πολλαπλασιάζεται με βήμα/5 — οι σταθμοί των 10΄ έδιναν τη μισή βροχή στα 24ωρα και ωριαία αθροίσματα· σταθμοί 5΄ αμετάβλητοι) · T-DIAG-CARRY-01 (η ημερήσια διαγνωστική έμενε ωριαία από τις 9/11: η φόρτωση της κατάστασης πετούσε τους δακτυλίους hx/lx και ο κανόνας «λείπει το hx» ξαναδιάβαζε 400 δείγματα + 20 ημέρες «max» κάθε ώρα — ~14.700 εγγραφές/ώρα· τώρα οι δακτύλιοι ταξιδεύουν, ίδια αποτελέσματα) · T-READMETER-01 (μετρητής εγγραφών ανά είδος ανάγνωσης — μόνο καταγραφή, κανένα αποτέλεσμα δεν αλλάζει) · T-WETHALF-01 (υγρή ώρα = τουλάχιστον τα μισά δείγματα της ώρας υγρά, όπως εγκρίθηκε 7/11· αποσύρεται το «οποιοδήποτε δείγμα» του v50.189) · T-LEAF-FALLBACK-01 (όταν σιωπά ο σταθμός αλλά ο αισθητήρας φύλλου είναι φρέσκος: οι ασθένειες υγρού φύλλου μετρούν ώρες με τη θερμοκρασία φύλλου όταν το φύλλο είναι μετρημένα βρεγμένο· στεγνό = διατήρηση, ωίδια σε παύση) · T-CASE-SEED-02 (οι αναδρομικές ειδοποιήσεις της 9/11 ταξιδεύουν μέσα στον πυρήνα με κλειδί το αποτύπωμα της ταυτότητας του αγρού — όχι ταυτότητες στο δημόσιο αποθετήριο, καμία εγγραφή σε συσκευές από έξω· εφάπαξ ανά αγρό με σφραγίδα) · T-LEAF-DISAGREE-01 (σκιασμένος αισθητήρας φύλλου που μένει στεγνός ενώ ο αέρας δείχνει δρόσο ≥ 3 ώρες σε 2 από τις 10 τελευταίες νύχτες δεν ακυρώνει την εκτίμηση· ένδειξη βλάβης) · T-CASE-SEED-01 (εφάπαξ αναδρομικό άνοιγμα ειδοποιήσεων από επανάληψη ιστορικού με τους τρέχοντες κανόνες, μέσα από την ανάγνωση δηλώσεων) · T-NOSILENT-CARD-01 (κάθε ασθένεια της καλλιέργειας έχει πάντα κάρτα· όσες δεν υπολογίζονται λένε γιατί) · T-RH-CEILING-01 (υγρασιόμετρο που σταματά πριν τον κορεσμό: ανίχνευση από τα ημερήσια μέγιστα 21 ημερών, διόρθωση ΜΟΝΟ για τις ασθένειες, ένδειξη βλάβης οργάνου) · T-LEAF-STUCKDRY-01 (αισθητήρας φύλλου που δεν δείχνει ποτέ νερό ≥ 5 ημέρες δεν ακυρώνει την εκτίμηση διαβροχής· ένδειξη βλάβης) · T-DOWNY-REPEAT-01 (περονόσποροι: ανοιχτή ειδοποίηση με ευνοϊκές συνθήκες πάνω από 2 ημέρες και χωρίς προστασία → «Σοβαρός — ψεκάστε προληπτικά») · T-LEAFHOUR-WIRE-01 (το μέγιστο υγρασίας φύλλου της ώρας διαβάζεται πραγματικά για τον αισθητήρα φύλλου) · T-APPROVAL-01 (SIVANTO PRIME από την έγκριση ΥΠΑΑΤ 14670: ουσία flupyradifurone, πίνακας χρήσεων ανά καλλιέργεια, PHI ανά καλλιέργεια από την έγκριση, συνώνυμα δηλώσεων) · T-PHASE1-01 (εποχικά παράθυρα εντόμων και ασθενειών ελιάς, θερινή παύση δάκου, ώρες διαβροχής ανά θερμοκρασία με κλάσεις, ευπάθεια ουδέτερη, προστασία ψεκασμού ως το μεσοδιάστημα, τζιτζικάκια + ανθράκνωση κολοκυνθοειδών + C. coccodes) · T-PHASE0B-01 (ώρα υγρή από ΟΛΑ τα δείγματα του αισθητήρα φύλλου, διαβροχή φύλλων σε θερμοκήπιο, πύλη ξενιστή ανά θέση καλλιέργειας) · T-PHASE0-01 (σφάλματα: ώρα βροχής και όριο RH, κρίση σκιάς στα μεσάνυχτα, αισθητήρας φύλλου εκτός χώρου ή με μηδενικά, ώρες στο κείμενο, διπλή μέτρηση μυκήτων) · T-BOTRYTIS-HOSTS-01 (βοτρύτης: +σταφίδα, αγγούρι, κολοκύθι, μελιτζάνα, πατάτα, λάχανο, ροδακινιά — μόνο ξενιστές) · T-SOILWOUND-01 (μελάνωση και γομμώσεις στο εδαφογενές μοντέλο, έλκος καστανιάς σε μοντέλο πληγών) · T-LITVALUES-01 (τιμές βιβλιογραφίας: αλτερνάρια, ωίδια, φώμοψη, ανθράκνωση + παράθυρα ΠΚΠΦΠ Ηρακλείου) · T-NONFOLIAR-01 (7 ασθένειες ριζών/φλοιού εκτός μηχανής φύλλου) · T-RH-CAP-90-01 (όριο RH ≤ 90 για ασθένειες υγρού φύλλου) · T-LEAFWET-RH-01 (μετρημένο υγρό φύλλο υπερισχύει του ορίου RH· περονόσποροι/βοτρύτης: επιθεώρηση) · T-MILDEW-INSPECT-01 (ωίδιο: επιθεώρηση αντί εντολής ψεκασμού) · T-ECE-NOFALLBACK-01 (χωρίς εφεδρεία ×2,5) · T-COVERED-WX-01 (κείμενα παγετού/καύσωνα σε θερμοκήπιο) · T-WAVE1-01 (κείμενο σόνδας, χρώμα αναστολής βροχής) · T-ZONES-01b (λίστα σονδών ημερήσια) · T-ZONES-01 (ζώνες άρδευσης, φάση 1) · T-DEPTH1-03 (δύο σημεία στο ίδιο βάθος) · T-DEPTH1-02 (θύρα σόνδας με ένα βάθος) · T-DEPTH1-01 (ένα βάθος αισθητήρα με δήλωση) ·   // T-SHADOW-HOUR-01 (σκιώδες, καμία αλλαγή συμβουλής) ·   // T-EC-LABEL-01: «Νερό ρίζας/πόρων» → «EC στη ρίζα» (μόνο κείμενα)
 const zlib = require('zlib');
 
 // Global variable name for packed field telemetry (used for both write + history reads)
@@ -19487,6 +19488,126 @@ function _sagZonesShared(fieldConfig, nowIso) {
       + 'κάθε καλλιέργειας μέσα της. Ζώνη χωρίς δικό της αισθητήρα παίρνει τον μέσο όρο του αγρού. Τα όρια του εδάφους '
       + 'είναι του αγρού. Οι βάνες δεν έχουν συνδεθεί ακόμη με τις ζώνες.' } } };
 }
+// ══ T-ZONECARD-01 (v50.201 · 23/12/2026, έγκριση Μιχάλη) · ΣΚΙΩΔΗΣ «ΖΩΝΗ ΤΟΥ ΠΑΡΑΓΩΓΟΥ» ══════════
+// ΔΕΝ αγγίζει την κάρτα, το field_bundle ή ειδοποίηση. Γράφει ΜΟΝΟ τη μεταβλητή zonecard_shadow στον αγρό,
+// που δεν τη διαβάζει καμία οθόνη ή εξαγωγή. Σκοπός: σύγκριση με τη σημερινή κάρτα πριν αποφασιστεί κάτι.
+// Πού τρέχει: καλυμμένοι αγροί (όχι υπόστρωμα), πρώτη καλλιέργεια. Ένα δείγμα ανά εξάωρο UTC (00/06/12/18):
+//   κάθε ώρα διαβάζεται 1 εγγραφή, γράφεται μόνο στην πρώτη εκτέλεση του εξαώρου (έως 4 την ημέρα).
+// Πρώτη εκτέλεση σε αγρό: μία ανάγνωση του field_bundle 40 ημερών, ώστε η ζώνη να μη χρειάζεται 2 εβδομάδες.
+// Κανόνας (δοκιμή analysis/ΕΛΕΓΧΟΣ/ΚΑΡΤΑ_ΖΩΝΗΣ_ΠΑΡΑΓΩΓΟΥ_ΔΟΚΙΜΗ_2026-12-23.md):
+//   πότισμα = άνοδος υγρασίας ριζοστρώματος >= 1 μονάδα μεταξύ διαδοχικών εξαώρων
+//   ζώνη    = από τις τελευταίες 14 ημέρες ΜΕ πότισμα (έως 60 ημέρες πίσω), όταν >= 8 από 14 είχαν πότισμα
+//   κάτω όριο ζώνης = 10ο εκατοστημόριο ημερήσιων ελαχίστων − 1· ισχύει έως 14 ημέρες μετά
+//   «below» = υγρασία < max(σημερινό όριο της κάρτας, κάτω όριο ζώνης) σε ΔΥΟ διαδοχικά δείγματα
+const _SAG_ZONE = { WIN: 14, MINWET: 8, MARGIN: 1.0, HOLD: 14, MAXAGE: 60, RISE: 1.0, SLOT_MS: 216e5 };
+const _SAG_ZONE_VAR = 'zonecard_shadow';
+function _sagZonePct(values, p) {
+  const a = values.slice().sort((x, y) => x - y);
+  const k = (a.length - 1) * p / 100, f = Math.floor(k), c = Math.min(f + 1, a.length - 1);
+  return a[f] + (a[c] - a[f]) * (k - f);
+}
+// Καθαρή συνάρτηση: (προηγούμενη κατάσταση, δείγμα {slot, m, thr}) -> {st, state, active, limit} ή null.
+function _sagZoneStep(prev, smp) {
+  if (!smp || !Number.isFinite(smp.slot) || !Number.isFinite(smp.m) || !Number.isFinite(smp.thr)) return null;
+  const C = _SAG_ZONE;
+  const st = (prev && prev.v === 1)
+    ? { v: 1, s: prev.s, m: prev.m, raw: prev.raw, w: (prev.w || []).map(e => e.slice()), c: prev.c ? prev.c.slice() : null, z: prev.z ? prev.z.slice() : null }
+    : { v: 1, s: null, m: null, raw: 0, w: [], c: null, z: null };
+  if (st.s !== null && smp.slot <= st.s) return null;          // ίδιο εξάωρο: τίποτα
+  const day = Math.floor(smp.slot / 4);
+  if (st.c && st.c[0] !== day) {                                // άλλαξε ημέρα UTC
+    if (st.c[3]) st.w.push([st.c[0], st.c[1], st.c[2]]);
+    st.w = st.w.filter(e => day - e[0] <= C.MAXAGE).slice(-C.WIN);
+    const y = day - 1;
+    if (st.w.some(e => e[0] === y) && st.w.filter(e => e[0] >= y - (C.WIN - 1)).length >= C.MINWET) {
+      st.z = [_sagZonePct(st.w.map(e => e[1]), 10) - C.MARGIN, _sagZonePct(st.w.map(e => e[2]), 90) + C.MARGIN, y];
+    }
+    st.c = null;
+  }
+  const wet = (st.s !== null && smp.slot - st.s === 1 && smp.m - st.m >= C.RISE) ? 1 : 0;
+  st.c = st.c ? [day, Math.min(st.c[1], smp.m), Math.max(st.c[2], smp.m), (st.c[3] || wet) ? 1 : 0]
+    : [day, smp.m, smp.m, wet];
+  const active = !!(st.z && day - st.z[2] <= C.HOLD);
+  const limit = active ? Math.max(smp.thr, st.z[0]) : smp.thr;
+  const raw = smp.m < limit ? 1 : 0;
+  const state = (raw && st.raw) ? 'below' : 'in';
+  st.raw = raw; st.s = smp.slot; st.m = smp.m;
+  return { st, state, active, limit };
+}
+// Δείγμα από δείκτες {κλειδί: {value, metadata}} — ίδιος κανόνας για τον τρέχοντα υπολογισμό και το ιστορικό.
+function _sagZoneSample(map) {
+  if (!map) return null;
+  const get = (k) => {
+    const e = map[k];
+    if (e === null || e === undefined) return { v: undefined, stale: false };
+    return (typeof e === 'object') ? { v: e.value, stale: !!(e.metadata && e.metadata._s === 1) } : { v: e, stale: false };
+  };
+  const num = (v) => (v === null || v === undefined || v === '') ? NaN : Number(v);
+  const fault = get('irrigation_sensor_fault');
+  if (fault.v && !fault.stale) return null;                    // ύποπτη σόνδα: ούτε μάθηση ούτε κρίση
+  const rz = get('soil_moisture_rootzone');
+  if (rz.stale) return null;                                   // μεταφερμένη παλιά τιμή δεν είναι μέτρηση
+  const m = num(rz.v);
+  let thr = num(get('irrigation_start_moisture').v);
+  if (!Number.isFinite(thr)) thr = num(get('soil_moisture_lower_limit').v);
+  if (!Number.isFinite(m) || !Number.isFinite(thr)) return null;
+  const msg = get('irrigation_message').v;
+  return { m, thr, card: String(msg || '').slice(0, 40) };
+}
+// Κατάσταση από παλιές εγγραφές field_bundle [{time, metadata}] — πρώτη εγγραφή κάθε εξαώρου, ως το τρέχον (χωρίς αυτό).
+function _sagZoneSeed(records, cropId, nowSlot) {
+  const rows = (records || []).map(r => ({ t: Date.parse(r && r.time), r }))
+    .filter(x => Number.isFinite(x.t)).sort((a, b) => a.t - b.t);
+  let st = null, lastSlot = null;
+  for (const { t, r } of rows) {
+    const slot = Math.floor(t / _SAG_ZONE.SLOT_MS);
+    if (slot === lastSlot || slot >= nowSlot) continue;
+    let payload = null;
+    try {
+      const meta = r.metadata || {};
+      payload = (meta.schema && meta.schema.compression === 'deflate-raw-base64' && meta.data)
+        ? decompressFieldBundle(meta.data) : meta;
+    } catch (_e) { continue; }
+    const list = Array.isArray(payload.crops) ? payload.crops : [];
+    const crop = list.find(c => c && c.id === cropId) || list[0];
+    const smp = _sagZoneSample(Object.assign({}, payload.shared || {}, (crop && crop.indicators) || {}));
+    if (!smp) continue;
+    const res = _sagZoneStep(st, { slot, m: smp.m, thr: smp.thr });
+    if (res) { st = res.st; lastSlot = slot; }
+  }
+  return st;
+}
+async function _sagZoneShadow(dev, fieldConfig, fieldName, crops, perCropIndicators, nowMs) {
+  if (!fieldConfig || !fieldConfig.covered_cultivation || _SAG_SUBSTRATE_ACTIVE) return false;
+  const crop = (crops || [])[0];
+  const ind = crop && perCropIndicators ? perCropIndicators[crop.id] : null;
+  if (!Array.isArray(ind)) return false;
+  const map = {};
+  for (const e of ind) if (e && e.variable) map[e.variable] = e;
+  const smp = _sagZoneSample(map);
+  if (!smp) return false;
+  const slot = Math.floor(nowMs / _SAG_ZONE.SLOT_MS);
+  // Αν η ανάγνωση αποτύχει, πετάει: ΠΟΤΕ δεν ξαναρχίζουμε από κενή κατάσταση πάνω σε υπάρχουσα.
+  const last = ((await dev.getData({ variables: [_SAG_ZONE_VAR], qty: 1 })) || [])[0];
+  let prev = last && last.metadata ? last.metadata.state : null;
+  let seeded = false;
+  if (!prev) {
+    const hist = await dev.getData({ variables: [FIELD_BUNDLE_VAR], qty: 1000,
+      start_date: new Date(nowMs - 40 * 864e5).toISOString() });
+    prev = _sagZoneSeed(hist, crop.id, slot);
+    seeded = true;
+  }
+  const r = _sagZoneStep(prev, { slot, m: smp.m, thr: smp.thr });
+  if (!r) return false;                                        // αυτό το εξάωρο έχει ήδη δείγμα
+  const r2 = (x) => Math.round(x * 100) / 100;
+  await dev.sendData([{ variable: _SAG_ZONE_VAR, value: r.state, metadata: { shadow: true, m: smp.m, thr: smp.thr,
+    limit: r2(r.limit), active: r.active, zone: r.st.z ? [r2(r.st.z[0]), r2(r.st.z[1])] : null,
+    card: smp.card, seeded, state: r.st } }]);
+  console.log('[' + (fieldName || '—') + '] T-ZONECARD-01 (σκιώδες): ' + r.state + ' · υγρασία ' + smp.m
+    + ' · όριο ' + r2(r.limit) + (r.active ? ' (ζώνη ενεργή)' : ' (μαθαίνει)') + (seeded ? ' · από ιστορικό' : ''));
+  return true;
+}
+
 async function _sagZonesSend(dev, fieldConfig, fieldName, dailyTich) {
   const sh = _sagZonesShared(fieldConfig, new Date().toISOString());
   if (!sh) return false;
@@ -21789,6 +21910,9 @@ module.exports = new Analysis(async (context) => {
         // T-ZONES-01: αποτελέσματα ζωνών (field_bundle_2) — ποτέ δεν ρίχνει τον αγρό.
         if (hourTich) { try { await _sagZonesSend(dev_to_send_meas, fieldConfig, fieldName, dailyTich); }
           catch (_eZs) { console.log('[' + fieldName + '] T-ZONES-01: η εγγραφή ζωνών απέτυχε (' + ((_eZs && _eZs.message) || _eZs) + ')'); } }
+        // T-ZONECARD-01: σκιώδες — ΜΕΤΑ το bundle, δεν αγγίζει την κάρτα, ποτέ δεν ρίχνει τον αγρό.
+        if (hourTich) { try { await _sagZoneShadow(dev_to_send_meas, fieldConfig, fieldName, crops, perCropIndicators, Date.now()); }
+          catch (_eZc) { console.log('[' + fieldName + '] T-ZONECARD-01: το σκιώδες απέτυχε (' + ((_eZc && _eZc.message) || _eZc) + ')'); } }
         // T-FLEET-HEALTH-01: το bundle ΓΡΑΦΤΗΚΕ — σημειώνεται στη γραμμή του αγρού (ok/bytes/περικοπή).
         try { _sagFleetMark(fieldName, { ok: 1, bb: _SAG_LAST_BUNDLE ? _SAG_LAST_BUNDLE.b : null,
           bt: _SAG_LAST_BUNDLE ? _SAG_LAST_BUNDLE.t : 0 }); } catch (_eMk) {}
@@ -22196,6 +22320,10 @@ if (process.env.RPERTICH_TEST_MODE === 'true') {
     calculate_FIR,
     calculate_IrrigationVolume,
     packCalculatedIndicators,
+    _sagZoneStep,
+    _sagZoneSample,
+    _sagZoneSeed,
+    _sagZoneShadow,
     compressFieldBundle,
     decompressFieldBundle,
     CROP_PROFILE,
