@@ -125,7 +125,7 @@ metadata.hourly.precipitation_probability[] — %
 
 **ForecastModal**: Full scrollable table grouped by day, with 2h/3h step toggle.
 
-**Legacy format (AccuWeather):** `metadata.days[]` array — still rendered in ForecastModal with a note to upgrade.
+**Legacy format (AccuWeather, retired):** `metadata.days[]` array — no analysis produces it any more (all forecasts are Open-Meteo); the rendering branch in ForecastModal is dead code, to be removed with the next widget version.
 
 ### 6. Environmental Conditions
 

@@ -251,7 +251,9 @@ The dashboard widget reads from `state.forecastLatest["field_bundle"].metadata`.
 | Key | Purpose |
 |---|---|
 | `ACCOUNT_TOKEN` | TagoIO account token for device/data access |
-| `ACCUWEATHER_API_KEY` | Optional — for legacy AccuWeather daily forecast |
+| `FLEET_DEVICE` | Name of the fleet summary device (kernel health / fleet_summary) |
+
+The kernel calls no weather provider. AccuWeather is retired (no key anywhere); field and city forecasts come from Open-Meteo through their own analyses (`forecast`, `analysis/accuweatherForecast.js` — old file name, Open-Meteo inside since 28/11/2026).
 
 ### Device type → sensor variable mapping (`DEVICE_TYPE_VARIABLES`)
 

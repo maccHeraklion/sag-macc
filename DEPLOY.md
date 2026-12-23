@@ -45,7 +45,7 @@ repo file, save. Match by purpose/name; two known IDs are noted.
 
 | Repo file | TagoIO Analysis | Trigger | Env vars |
 |---|---|---|---|
-| `analysis/runPerTich.js` | Indicator engine | per device data push (action) | `ACCOUNT_TOKEN`, `ACCUWEATHER_API_KEY` (opt) |
+| `analysis/runPerTich.js` | Indicator engine | per device data push (action) | `ACCOUNT_TOKEN`, `FLEET_DEVICE` |
 | `analysis/runPerTichLegacy.js` | Legacy indicator engine | per push (legacy fields) | `ACCOUNT_TOKEN` |
 | `analysis/uc511_downlink.js` | **`68deb0d47a8161000a558867`** — widget `analysis_run` | every widget `sendData` | `account_token`, `default_PORT` (opt, 85), `DEMO_MODE` (opt) |
 | `analysis/uc511_status_check.js` | **`68fba332f1f181000a1b4dce`** — ack checker | cron (created by uc511_downlink) | `account_token`, `MAX_RETRIES` (3), `MIN_WAIT_MS` (60000), `default_PORT` |

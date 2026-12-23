@@ -61,7 +61,7 @@ function severityFn(src) {
 function gaps(src, { purpose, cfg, crops }) {
   const tags = purpose === null ? [] : [{ key: "field_purpose", value: purpose }];
   const code = [
-    "const SAG_FIELD_PURPOSES = ['agronomy','weather','automation'];",
+    "const SAG_FIELD_PURPOSES = ['agronomy','weather','automation','monitoring'];",
     purposeFn(src) || "function _sagFieldPurpose(){ return 'agronomy'; }",
     gapBlock(src),
     ";globalThis.__out = _gapF;",
@@ -129,6 +129,11 @@ function scenarios(src) {
     want(`ΚΑΙΡΟΣ «${label}» → κανένα κενό`, gaps(src, { purpose: "weather", cfg, crops }), []);
   }
 
+  /* 2β. ΜΟΝΟ ΜΕΤΡΗΣΕΙΣ (T-MONITOR-01, v50.200) — αγρός πελάτη χωρίς καλλιέργεια: κανένα κενό, όπως ο σταθμός. */
+  for (const [label, cfg, crops] of CASES) {
+    want(`ΜΟΝΟ ΜΕΤΡΗΣΕΙΣ «${label}» → κανένα κενό`, gaps(src, { purpose: "monitoring", cfg, crops }), []);
+  }
+
   /* 3. ΑΥΤΟΜΑΤΙΣΜΟΣ — κρατά τα αρδευτικά, χάνει έδαφος/καλλιέργεια. */
   let g = gaps(src, { purpose: "automation", cfg: EMPTY, crops: [] });
   want("ΑΥΤΟΜΑΤΙΣΜΟΣ χωρίς τίποτα → κρατά έκταση", g.includes("έκταση"), true);
@@ -160,8 +165,12 @@ for (const b of base) console.log("   ✗ " + b);
    κώδικα, ΠΟΤΕ σε σχόλιο — τα σχόλια εδώ περιέχουν τις ίδιες λέξεις. */
 const MUT = [
   ["η πύλη δεν κλείνει ποτέ (όλοι κρίνονται ως αγροί)",
-    /if \(_purposeF !== 'weather'\) \{/, "if (true) {"],
-  ["η πύλη κλείνει για όλους", /if \(_purposeF !== 'weather'\) \{/, "if (false) {"],
+    /if \(_purposeF !== 'weather' && _purposeF !== 'monitoring'\) \{/, "if (true) {"],
+  ["η πύλη κλείνει για όλους", /if \(_purposeF !== 'weather' && _purposeF !== 'monitoring'\) \{/, "if (false) {"],
+  ["το «μόνο μετρήσεις» κρίνεται ξανά ως αγρός",
+    /if \(_purposeF !== 'weather' && _purposeF !== 'monitoring'\) \{/, "if (_purposeF !== 'weather') {"],
+  ["ο σταθμός κρίνεται ως αγρός",
+    /if \(_purposeF !== 'weather' && _purposeF !== 'monitoring'\) \{/, "if (_purposeF !== 'monitoring') {"],
   ["η προεπιλογή γίνεται «weather»",
     /return SAG_FIELD_PURPOSES\.indexOf\(v\) >= 0 \? v : 'agronomy';/,
     "return SAG_FIELD_PURPOSES.indexOf(v) >= 0 ? v : 'weather';"],
