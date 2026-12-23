@@ -3,12 +3,17 @@
  * Στέλνει downlink ΡΥΘΜΟΥ ΑΠΟΣΤΟΛΗΣ σε ΑΙΣΘΗΤΗΡΕΣ αγρών με τον ίδιο μηχανισμό που χρησιμοποιούν οι βάνες
  * (Utils.sendDownlink → middleware του δικτύου, με ρητό FPort). Ο μηχανισμός των παραμέτρων συσκευής
  * (`downlink`/`port`) δοκιμάστηκε 6/11 22:21 UTC στον sensecap_s2120_0503: παραδόθηκε (sent=true) αλλά η συσκευή
- * ΔΕΝ άλλαξε ρυθμό σε 6 πακέτα — πιθανότατα το FPort δεν περνά. Γι' αυτό χρειάζεται analysis με ACCOUNT_TOKEN.
+ * ΔΕΝ άλλαξε ρυθμό σε 6 πακέτα — τότε αποδόθηκε στο FPort. 23/12: στον 0571 (fw 2.1) αιτία ήταν η ΕΝΤΟΛΗ (δες S2120).
  *
  * ΠΟΤΕ σε βάνες (uc511/uc501), ελεγκτές φωτισμού, ξενοδοχείο, σταθμούς καιρού των Δήμων. Οι εντολές προέρχονται
- * από τα επίσημα εγχειρίδια (επαληθευμένες 7/11):
- *   • SenseCAP S2120: 00 89 00 <id_L> <id_H> <min_L> <min_H> <crc_L> <crc_H>, CRC-16/KERMIT, FPort 2, λεπτά.
- *     Παράδειγμα εγχειριδίου 10 λεπτά = 00890011220A0038B4 (ο υπολογισμός εδώ το αναπαράγει ακριβώς).
+ * από τα επίσημα εγχειρίδια (Dragino/Milesight 7/11 · S2120 23/12):
+ *   • SenseCAP S2120, CRC-16/KERMIT, FPort 2, λεπτά — Η ΕΝΤΟΛΗ ΕΞΑΡΤΑΤΑΙ ΑΠΟ ΤΟ FIRMWARE:
+ *     – fw ≥ 2.0 (οδηγός Seeed v1.0.4 §11.1): 00 90 00 <min_L> <min_H> 01 A0 05 <crc_L> <crc_H>.
+ *       5 λεπτά = 009000050001A0050EB7. Απάντηση στο τέλος του επόμενου πακέτου (FPort 3): 05 <min_H> <min_L> 05 A0.
+ *       Δοκιμάστηκε στον 0571 (fw 2.1) 23/12 09:39 UTC: 1΄ → 5΄. Η 0089 στον ίδιο σταθμό παραδόθηκε (ACK) και ΑΓΝΟΗΘΗΚΕ.
+ *     – fw < 2.0 (παλιό εγχειρίδιο): 00 89 00 <id_L> <id_H> <min_L> <min_H> <crc_L> <crc_H>.
+ *       10 λεπτά = 00890011220A0038B4. ΔΕΝ έχει δοκιμαστεί σε σταθμό fw 1.x — πρώτα σε έναν.
+ *     Το firmware διαβάζεται από τη μεταβλητή firmware_version της συσκευής ή δίνεται στο scope. Άγνωστο → ΔΕΝ στέλνει.
  *   • Dragino (LMS01/LSE01/SE01/SE02/LSE02/SPH01): 01 + 3 bytes δευτερόλεπτα (big-endian), οποιοδήποτε FPort (2).
  *   • Milesight EM320/EM300: ff02 <UINT16 LE s> (collect) + ff03 <UINT16 LE s> (report), FPort 85.
  *
@@ -23,6 +28,7 @@
  *   { "devices": ["sensecap_s2120_0503", ...],   // ονόματα συσκευών (ακριβή) ή 24-hex ids
  *     "minutes": 10,                             // ρυθμός-στόχος σε λεπτά (1..1440)
  *     "confirm": true }                          // χωρίς confirm:true → ΜΟΝΟ προσομοίωση (τυπώνει τι θα έστελνε)
+ *   Προαιρετικά: { "firmware": "2.1" } για S2120 όταν η firmware_version δεν διαβάζεται (ισχύει για ΟΛΟΥΣ τους S2120 της κλήσης).
  *   Προαιρετικά: { "payload": "HEX", "port": 2 } για ρητή εντολή (παρακάμπτει τον υπολογισμό — για δοκιμές).
  *
  * ΕΞΟΔΟΣ: console (prefix SDL|) — μία γραμμή ανά συσκευή με όνομα, τύπο, εντολή, FPort, αποτέλεσμα middleware.
@@ -34,7 +40,7 @@ const DENY_NAME = /uc5|ws558|volta|lwl02|am107|talkpool|mclimate|greenprojects|_
 // Σταθμοί καιρού Δήμων (απόφαση Michalis: δεν πειράζουμε τις ρυθμίσεις τους) + ξενοδοχείο.
 // Δημόσια δίκτυα TagoIO → middleware (εφεδρεία όταν η /integration/network δεν απαντά υπό πολιτική).
 const KNOWN_MIDDLEWARE = { "5ede22a7427104001c248b08": "actility.middleware.tago.io" };
-const DENY_EXACT = new Set(["sensecap_s2120_047e", "sensecap_s2120_049e", "sensecap_s2120_0138", "sensecap_s2120_057C", "sensecap_s2120_04e8", "sensecap_s2120_00d8-1", "milesight_em300_th_7768"]);
+const DENY_EXACT = new Set(["sensecap_s2120_047e", "sensecap_s2120_049e", "sensecap_s2120_0138", "sensecap_s2120_057C", "sensecap_s2120_04e8", "sensecap_s2120_00d8-1", "sensecap_s2120_00d8", "milesight_em300_th_7768"]);
 
 function crc16Kermit(bytes) {
   let crc = 0;
@@ -46,14 +52,23 @@ function crc16Kermit(bytes) {
 }
 const hex = (arr) => arr.map((b) => b.toString(16).padStart(2, "0")).join("").toUpperCase();
 
-function buildCommand(type, minutes) {
+// Κύρια έκδοση firmware ("2.1" → 2)· null αν δεν βγάζει νόημα.
+function fwMajor(v) {
+  const m = /^\s*v?(\d+)(?:\.\d+)*\s*$/i.exec(String(v == null ? "" : v));
+  return m && Number(m[1]) > 0 ? Number(m[1]) : null;
+}
+
+function buildCommand(type, minutes, firmware) {
   const m = Math.round(Number(minutes));
   if (!Number.isFinite(m) || m < 1 || m > 1440) throw new Error("minutes εκτός ορίων 1..1440");
   const sec = m * 60;
   if (type === "s2120") {
-    const body = [0x00, 0x89, 0x00, 0x11, 0x22, m & 0xff, (m >> 8) & 0xff];
+    const major = fwMajor(firmware);
+    if (major === null) throw new Error("άγνωστο firmware S2120 — δώσε firmware στο scope (η εντολή διαφέρει πριν/μετά το 2.0)");
+    const lo = m & 0xff, hi = (m >> 8) & 0xff;
+    const body = major >= 2 ? [0x00, 0x90, 0x00, lo, hi, 0x01, 0xa0, 0x05] : [0x00, 0x89, 0x00, 0x11, 0x22, lo, hi];
     const c = crc16Kermit(body);
-    return { payload: hex(body.concat([c & 0xff, (c >> 8) & 0xff])), port: 2, desc: m + " λεπτά (SenseCAP, CRC-16/KERMIT)" };
+    return { payload: hex(body.concat([c & 0xff, (c >> 8) & 0xff])), port: 2, desc: m + " λεπτά (SenseCAP fw " + firmware + ", εντολή " + (major >= 2 ? "0090" : "0089") + ")" };
   }
   if (type === "em320_th" || type === "em300_th") {
     const lo = sec & 0xff, hi = (sec >> 8) & 0xff;
@@ -82,6 +97,7 @@ function parseScope(scope) {
     confirm: o.confirm === true || String(o.confirm).toLowerCase() === "true",
     payload: o.payload ? String(o.payload).replace(/\s+/g, "").toUpperCase() : null,
     port: o.port != null ? Number(o.port) : null,
+    firmware: o.firmware != null && String(o.firmware).trim() !== "" ? String(o.firmware).trim() : null,
   };
 }
 
@@ -100,6 +116,14 @@ async function resolveDevice(token, ref) {
   const exact = (list || []).filter((d) => norm(d.name) === norm(ref));
   if (exact.length !== 1) throw new Error("όνομα «" + ref + "»: " + exact.length + " αντιστοιχίες (λίστα " + (list || []).length + ": " + (list || []).map((d) => JSON.stringify(d.name) + "/" + Object.keys(d || {}).join("+")).join(",").slice(0, 160) + ")");
   return api(token, "/device/" + exact[0].id);
+}
+
+// Τελευταία δηλωμένη firmware_version του σταθμού (μία ανάγνωση). null αν δεν υπάρχει ή δεν επιτρέπεται.
+async function readFirmware(token, dev) {
+  try {
+    const rows = await api(token, "/device/" + dev.id + "/data?variable=firmware_version&qty=1&ordination=descending");
+    return rows && rows[0] ? rows[0].value : null;
+  } catch (e) { console.log(PFX + dev.name + "|firmware_version δεν διαβάστηκε: " + String(e && e.message ? e.message : e).slice(0, 120)); return null; }
 }
 
 // Ό,τι κάνει το Utils.sendDownlink του @tago-io/sdk.
@@ -155,10 +179,13 @@ function readEnv() {
     try {
       const d = await resolveDevice(token, ref);
       const type = String(((d.tags || []).find((t) => t.key === "type") || {}).value || "");
-      if (DENY_EXACT.has(d.name) || DENY_NAME.test(d.name) || ALLOWED_TYPES.indexOf(type) < 0) {
+      // Ξενοδοχείο: και από την ετικέτα project — το όνομα αλλάζει (00d8-1 → 00d8, 23/12 βρέθηκε εκτός λίστας).
+      const project = String(((d.tags || []).find((t) => t.key === "project") || {}).value || "");
+      if (/volta/i.test(project) || DENY_EXACT.has(d.name) || DENY_NAME.test(d.name) || ALLOWED_TYPES.indexOf(type) < 0) {
         skipped++; console.log(PFX + d.name + "|" + (type || "χωρίς τύπο") + "|ΠΑΡΑΛΕΙΨΗ (εκτός λίστας αισθητήρων αγρών)"); continue;
       }
-      const cmd = s.payload ? { payload: s.payload, port: Number.isFinite(s.port) ? s.port : 2, desc: "ρητή" } : buildCommand(type, s.minutes);
+      const firmware = type === "s2120" && !s.payload ? (s.firmware || await readFirmware(token, d)) : null;
+      const cmd = s.payload ? { payload: s.payload, port: Number.isFinite(s.port) ? s.port : 2, desc: "ρητή" } : buildCommand(type, s.minutes, firmware);
       if (!s.confirm) { console.log(PFX + d.name + "|" + type + "|ΠΡΟΣΟΜΟΙΩΣΗ|" + cmd.payload + "|FPort " + cmd.port + "|" + cmd.desc); continue; }
       const res = await sendDownlink(token, d, { payload: cmd.payload, port: cmd.port, confirmed: false });
       ok++;
