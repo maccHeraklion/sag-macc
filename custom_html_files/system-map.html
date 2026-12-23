@@ -315,7 +315,7 @@ function viewSum(M){
     row(alive, 'Όργανα που στέλνουν τώρα', 'Από τα ' + tago.length + ' όργανα του TagoIO, όσα έδωσαν πακέτο το τελευταίο 24ωρο.',
       (tago.length - alive - never) + ' σιωπηλά, ' + never + ' δεν έστειλαν ποτέ. ' + lora.length + ' είναι στο δίκτυο LoRaWAN Actility, ' + (tago.length - lora.length) + ' σε άλλη σύνδεση.') +
     row(free, 'Διαχείριση · «ελεύθερα στην αποθήκη»', 'Όργανα με ετικέτα αποθήκης που δεν είναι δηλωμένα σε αγρό.', 'Ετικέτα αποθήκης έχουν ' + wAll + '. Τα ' + (wAll - free) + ' δουλεύουν ήδη σε αγρό.') +
-    (M.bs.length ? row(M.bs.length, 'Actility · «Base stations»', 'Πύλες στον τομέα μας.', bsC + ' συνδεδεμένες, ' + (M.bs.length - bsC) + ' όχι. Στο TagoIO υπάρχουν ' + M.gws.length + ' εγγραφές πυλών με ' + fmt(M.gws.reduce(function(a, x){ return a + (x.s || 0); }, 0)) + ' εγγραφές συνολικά.') : '') +
+    (M.bs.length ? row(M.bs.length, 'Actility · «Base stations»', 'Πύλες στον τομέα μας.', bsC + ' συνδεδεμένες, ' + (M.bs.length - bsC) + ' όχι. Στο TagoIO αντιστοιχούν ' + M.gws.length + ' συσκευές-πύλες (κρατούν μαζί ' + fmt(M.gws.reduce(function(a, x){ return a + (x.s || 0); }, 0)) + ' εγγραφές δεδομένων).') : '') +
     '</tbody></table></div>';
   var Fd = findings(M), yes = Fd.filter(function(x){ return x.n > 0; }).sort(function(a, b){ return b.sev - a.sev; }), no = Fd.filter(function(x){ return !x.n; });
   h += '<h2>Ευρήματα (' + yes.length + ')</h2>';
@@ -418,9 +418,6 @@ function viewLim(M){
     h += '<tr class="row"><td><b>' + r[1] + '</b><div class="muted" style="font-size:12.5px">' + r[2] + '</div></td><td class="r">' + fmtM(u) + '</td><td class="r">' + (r[3] ? fmtM(proj) : '—') + '</td><td class="r">' + fmtM(l) + '</td>' +
       '<td><div class="meter"><i style="width:' + Math.min(100, pu) + '%;' + (pp >= 90 ? 'background:var(--crit)' : pp >= 75 ? 'background:var(--serious)' : '') + '"></i>' + (r[3] ? '<u style="left:' + Math.min(100, pp) + '%"></u>' : '') + '</div>' +
       '<span class="muted" style="font-size:12.5px">' + fmt(pu) + ' % τώρα' + (r[3] ? ' · ' + fmt(pp) + ' % στο τέλος του μήνα' : '') + '</span></td><td class="r">' + fmt(Math.max(0, 100 - pp)) + ' %</td></tr>'; });
-  Object.keys(L).forEach(function(k){ if (rows.some(function(r){ return r[0] === k; }) || k === 'data') return; var l = Number(L[k]), u = Number(U[k]); if (!isFinite(l) || !l || !isFinite(u)) return; any++;
-    h += '<tr class="row"><td><b>' + esc(k) + '</b></td><td class="r">' + fmtM(u) + '</td><td class="r">—</td><td class="r">' + fmtM(l) + '</td><td><div class="meter"><i style="width:' + Math.min(100, 100 * u / l) + '%"></i></div>' +
-      '<span class="muted" style="font-size:12.5px">' + fmt(100 * u / l) + ' %</span></td><td class="r">' + fmt(Math.max(0, 100 - 100 * u / l)) + ' %</td></tr>'; });
   h += '</tbody></table></div>';
   if (!any) h = '<div class="empty">Η ημερήσια εικόνα δεν περιέχει τα όρια του λογαριασμού.</div>';
   var byT = {}; M.I.filter(function(r){ return r.tago; }).forEach(function(r){ var k = typeName(r.t); var o = byT[k] || (byT[k] = { n:0, live:0, inp:0, s:0 }); o.n++; if (r.alive) o.live++; o.inp += r.perDay || 0; o.s += r.s; });
