@@ -15,8 +15,8 @@ try { const sc = JSON.parse(process.env.T_ANALYSIS_DATA || "null"); const o = Ar
 const TASKS = [   // expectLiveBefore: ζωντανός πυρήνας v50.199 (a373ef2d) · δημόσιο ημερολόγιο SC-0037 (37e9a10c)
   { kind: "analysis", id: "6898958ea9fc0d000a382484", path: "analysis/runPerTich.js", eol: "crlf", language: "node", commit: "c35f192c3c6223894c4b9734b38bbb365bac36d7",
     sha256: "c08488fa03596627acb858b41328058caf92a4ee246502edbc3cfcdbb068039f", expectLiveBefore: "a373ef2dbcce20b1b0b4b39a20e1d3ebbc45676e9b3bdb1c2b8ff0b041d2d09c" },
-  { kind: "file", target: "html_files/sag-changelog.json", path: "changelog/system_changelog.json", eol: "lf", contentType: "application/json", commit: "__CHANGELOG_COMMIT__",
-    sha256: "__CHANGELOG_SHA__", expectLiveBefore: "37e9a10c4526202da060a215d2b53ea23429c6582fc33aabb3ab393b7dd10262" },
+  { kind: "file", target: "html_files/sag-changelog.json", path: "changelog/system_changelog.json", eol: "lf", contentType: "application/json", commit: "ba21a4ca736e6831303dfae927f8c92a376e4224",
+    sha256: "7a90a74ee41f929e65d4db600615da350f0559f2dd3570ffc17308f3ce276e06", expectLiveBefore: "37e9a10c4526202da060a215d2b53ea23429c6582fc33aabb3ab393b7dd10262" },
 ];
 
 const sha = (b) => crypto.createHash("sha256").update(b).digest("hex");
