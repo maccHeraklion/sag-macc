@@ -1,0 +1,471 @@
+<!doctype html>
+<html lang="el">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Χάρτης συστήματος</title>
+<!--
+  T-SYSMAP-01 (23/12/2026) · ΜΟΝΟ προβολή. Αίτημα Μιχάλη: μόνιμη καρτέλα στην Εποπτεία Συστήματος που να δείχνει
+  τι υπάρχει πραγματικά — εγγραφές αγρών, όργανα, πύλες — και πού διαφωνούν το TagoIO και το Actility.
+  Διαβάζει από τη συσκευή «SAG Εποπτεία» (6a98855ca06e41000bfae024):
+    consumption_chunk / consumption_summary  (consumptionDaily, μία φορά την ημέρα, 03:50 UTC)
+    tp_device_chunk                          (gatewayLiveness, όργανα του ThingPark, ανά 6 ώρες)
+    tp_network                               (gatewayLiveness, πύλες του ThingPark, κάθε ώρα)
+  Δεν στέλνει τίποτα πίσω. Το αρχείο είναι δημόσιο (TagoIO Files): ΔΕΝ περιέχει ονόματα, τιμές ή στοιχεία πελατών —
+  όλα έρχονται από τα δεδομένα. Όλες οι ώρες γράφονται σε UTC.
+-->
+<style>
+:root{
+  --bg:#f7f9fc; --ink:#1a2b3c; --muted:#6c7a89; --line:#e8eef3; --card:#fff; --chip:#eef2f6; --hl:#fff8e6;
+  --good:#0aac23; --warn:#e6a100; --serious:#e67e22; --crit:#c0392b; --n1:#7d8791; --n2:#b4bcc5;
+  --blue:#2f6feb; --blue-bg:#eaf1fe; --orange-bg:#fdf1e6; --red-bg:#fdecea; --green-bg:#e8f7eb;
+}
+*{box-sizing:border-box}
+body{margin:0; padding:16px; background:var(--bg); color:var(--ink);
+  font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif; font-size:14px; line-height:1.45; min-height:100vh; overflow-y:auto}
+.wrap{width:100%; max-width:1300px; margin:0 auto}
+h1{font-size:20px; margin:0 0 4px} h2{font-size:16px; margin:18px 0 6px} h3{font-size:14px; margin:0 0 4px}
+.sub{color:var(--muted); font-size:13px; margin:0 0 12px}
+.muted{color:var(--muted)}
+.seg{display:flex; flex-wrap:wrap; margin-bottom:12px}
+.seg button{border:1px solid var(--line); background:var(--card); padding:7px 14px; cursor:pointer; font:inherit; font-size:13.5px; color:var(--ink); margin-left:-1px}
+.seg button:first-child{border-radius:8px 0 0 8px; margin-left:0} .seg button:last-child{border-radius:0 8px 8px 0}
+.seg button.on{background:var(--blue); color:#fff; border-color:var(--blue)}
+.card{background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px 14px; margin-bottom:12px}
+table{width:100%; border-collapse:collapse; background:var(--card)}
+.tw{border:1px solid var(--line); border-radius:12px; overflow:auto; background:var(--card)}
+th,td{padding:6px 8px; border-bottom:1px solid var(--line); text-align:left; vertical-align:top}
+th{font-size:12px; color:var(--muted); font-weight:600; white-space:nowrap; background:#fbfcfe; position:sticky; top:0}
+td.r,th.r{text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap}
+td.big{font-size:20px; font-weight:700; text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums}
+tr.grp{cursor:pointer} tr.grp:hover td{background:#f3f7fd} tr.grp td{font-weight:600}
+tr.subr td{background:#fafbfd; font-size:13px}
+tr.row:hover td{background:var(--hl)}
+.badge{display:inline-block; padding:1px 7px; border-radius:6px; font-size:11.5px; margin:1px 3px 1px 0; background:var(--chip); white-space:nowrap}
+.badge.o{background:var(--orange-bg); color:#9a5212} .badge.rd{background:var(--red-bg); color:var(--crit)} .badge.b{background:var(--blue-bg); color:#1d4fb8} .badge.g{background:var(--green-bg); color:#0b6b1a}
+.st{display:inline-flex; align-items:center; gap:6px; white-space:nowrap}
+.sw{width:11px; height:11px; border-radius:3px; display:inline-block; flex:none}
+.bar{display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:10px}
+.chipb{border:1px solid var(--line); background:var(--card); color:var(--ink); border-radius:999px; padding:4px 11px; font:inherit; font-size:12.5px; cursor:pointer}
+.chipb.on{background:var(--ink); color:#fff; border-color:var(--ink)}
+.chipb b{font-variant-numeric:tabular-nums}
+input[type=search]{border:1px solid var(--line); border-radius:8px; padding:6px 10px; min-width:230px; font:inherit; font-size:13px}
+.stack{display:flex; gap:2px; height:34px; margin:6px 0 8px}
+.stack div{min-width:3px; border-radius:4px; cursor:pointer; display:flex; align-items:center; justify-content:center; color:#fff; font-weight:600; font-size:12.5px}
+.stack div.dk{color:var(--ink)} .stack div.off{opacity:.25}
+.find{border-left:4px solid var(--n2); padding:8px 12px; margin:0 0 8px; background:var(--card); border-radius:0 10px 10px 0; border-top:1px solid var(--line); border-right:1px solid var(--line); border-bottom:1px solid var(--line)}
+.find.s3{border-left-color:var(--crit)} .find.s2{border-left-color:var(--serious)} .find.s1{border-left-color:var(--warn)} .find.s0{border-left-color:var(--n2)}
+.find .t{font-weight:600} .find .names{margin:4px 0} .find .m{font-size:13px; color:var(--muted)} .find .m b{color:var(--ink); font-weight:600}
+.link{color:var(--blue); cursor:pointer; text-decoration:underline; background:none; border:0; padding:0; font:inherit; font-size:13px}
+.meter{height:10px; background:var(--chip); border-radius:5px; overflow:hidden; position:relative; min-width:160px}
+.meter i{position:absolute; left:0; top:0; bottom:0; background:var(--blue); border-radius:5px}
+.meter u{position:absolute; top:-2px; bottom:-2px; width:2px; background:var(--ink)}
+.empty{padding:28px; text-align:center; color:var(--muted)}
+.note{background:var(--blue-bg); border-radius:10px; padding:8px 12px; font-size:12.5px; margin-bottom:12px}
+#tip{position:fixed; pointer-events:none; background:var(--ink); color:#fff; padding:5px 9px; border-radius:6px; font-size:12.5px; display:none; z-index:9; max-width:320px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Χάρτης συστήματος — τι υπάρχει και πού</h1>
+  <p class="sub" id="sub">Αναμονή δεδομένων…</p>
+  <div class="seg" id="seg">
+    <button data-v="sum" class="on">Σύνοψη και ευρήματα</button><button data-v="fld">Εγγραφές αγρών ανά πελάτη</button><button data-v="ins">Όργανα</button><button data-v="gw">Πύλες</button><button data-v="lim">Όρια TagoIO</button>
+  </div>
+  <div id="out"><div class="empty">Δεν υπάρχει ακόμη εικόνα. Η πρώτη γράφεται στις 03:50 UTC.</div></div>
+</div>
+<div id="tip"></div>
+<script src="https://admin.tago.io/dist/custom-widget.min.js"></script>
+<script>
+var H = 36e5, DAY = 864e5;
+var state = { rows:{}, cons:null, tp:null, net:null, M:null, view:'sum', q:'', fst:null, fflag:null, open:{}, gwf:'all', fldf:'all' };
+function $(id){ return document.getElementById(id); }
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]; }); }
+function fmt(n, d){ if (n == null || !isFinite(n)) return '—'; return Number(n).toLocaleString('el-GR', { maximumFractionDigits: d || 0 }); }
+function fmtM(n){ if (n == null || !isFinite(n)) return '—'; return n >= 1e6 ? fmt(n / 1e6, 2) + ' εκατ.' : n >= 1e4 ? fmt(n / 1e3, 1) + ' χιλ.' : fmt(n); }
+function p2(n){ return (n < 10 ? '0' : '') + n; }
+function utc(ms, day){ if (!ms || !isFinite(ms)) return '—'; var d = new Date(ms);
+  return p2(d.getUTCDate()) + '/' + p2(d.getUTCMonth() + 1) + '/' + d.getUTCFullYear() + (day ? '' : ' ' + p2(d.getUTCHours()) + ':' + p2(d.getUTCMinutes()) + ' UTC'); }
+function plural(n, one, many){ return n + ' ' + (n === 1 ? one : many); }
+
+var TYPE = { s2120:'μετεωρολογικός σταθμός', se0x:'σόνδα εδάφους', lse02:'σόνδα εδάφους', lse01:'σόνδα εδάφους', se01_ls:'σόνδα εδάφους',
+  lms01_ls:'αισθητήρας φύλλου', em300_th:'θερμοκρασία–υγρασία αέρα', em320_th:'θερμοκρασία–υγρασία αέρα', uc511:'ελεγκτής βάνας', aglwpp01:'μετρητής πίεσης' };
+function typeName(t){ return TYPE[t] ? TYPE[t] + ' (' + t.toUpperCase() + ')' : (t ? t.toUpperCase() : 'χωρίς τύπο'); }
+var ST = {
+  A:{ l:'Στέλνει, δηλωμένο σε αγρό', c:'var(--good)', i:'●' },
+  B:{ l:'Στέλνει, σε κανέναν αγρό', c:'var(--warn)', i:'▲', dk:1 },
+  C:{ l:'Σιωπηλό, δηλωμένο σε αγρό', c:'var(--serious)', i:'◆' },
+  D:{ l:'Σιωπηλό, σε κανέναν αγρό', c:'var(--crit)', i:'✕' },
+  E:{ l:'Δεν έστειλε ποτέ (αποθήκη)', c:'var(--n1)', i:'□' },
+  X:{ l:'Μόνο στο Actility, όχι στο TagoIO', c:'var(--n2)', i:'○', dk:1 }
+};
+var FLAG = { multi:'Σε πάνω από μία εγγραφή αγρού', stale:'Ετικέτα αποθήκης ενώ είναι σε αγρό', noact:'Όχι στον τομέα του Actility που διαβάζουμε',
+  broken:'Πακέτα στο Actility, καμία εγγραφή στο TagoIO', derived:'Σιωπηλό, αλλά γράφει πάνω του ανάλυση', weak:'Χάνει πάνω από 30 % των πακέτων', sil30:'Σιωπηλό πάνω από 30 ημέρες' };
+
+/* ── εισαγωγή: νεότερη ΠΛΗΡΗΣ ομάδα για κάθε οικογένεια εγγραφών ── */
+function ingest(rows){
+  rows.forEach(function(r){ if (r && /^(consumption_chunk|consumption_summary|tp_device_chunk|tp_network)$/.test(r.variable)) state.rows[r.id || (r.variable + '|' + r.group + '|' + r.value + '|' + r.time)] = r; });
+  var cg = {}, tg = {}, net = null;
+  Object.keys(state.rows).forEach(function(k){ var r = state.rows[k], g = String(r.group || ''), md = r.metadata || {};
+    if (r.variable === 'tp_network') { if (!net || new Date(r.time) > new Date(net.time)) net = r; return; }
+    if (!g) return;
+    if (r.variable === 'tp_device_chunk') { var T = tg[g] || (tg[g] = { parts:{}, n:Number(md.parts) || 0 }); T.parts[Number(md.part)] = r; return; }
+    var G = cg[g] || (cg[g] = { parts:{}, sum:null });
+    if (r.variable === 'consumption_summary') G.sum = r; else G.parts[Number(md.part)] = r; });
+  var best = null;
+  Object.keys(cg).sort(function(a, b){ return Number(b) - Number(a); }).some(function(g){ var G = cg[g]; if (!G.sum) return false;
+    var n = Number(G.sum.metadata && G.sum.metadata.parts) || 0; for (var p = 0; p < n; p++) if (!G.parts[p]) return false; best = G; best.n = n; return true; });
+  if (best) { var dev = [], fld = [];
+    for (var p = 0; p < best.n; p++) { var md = best.parts[p].metadata || {}; if (md.kind === 'fld') fld = fld.concat(md.items || []); else dev = dev.concat(md.items || []); }
+    state.cons = { dev:dev, fld:fld, sum:best.sum.metadata || {}, time:new Date(best.sum.time).getTime() }; }
+  var tb = null;
+  Object.keys(tg).sort(function(a, b){ return Number(b) - Number(a); }).some(function(g){ var T = tg[g]; if (!T.n) return false;
+    for (var p = 0; p < T.n; p++) if (!T.parts[p]) return false; tb = T; tb.g = Number(g); return true; });
+  if (tb) { var items = []; for (var q = 0; q < tb.n; q++) items = items.concat((tb.parts[q].metadata || {}).items || []); state.tp = { items:items, time:tb.g }; }
+  if (net) state.net = { md:net.metadata || {}, time:new Date(net.time).getTime() };
+  state.M = state.cons ? build(state.cons, state.tp, state.net) : null;
+}
+
+/* ── ο συνδυασμός: ΑΜΙΓΗΣ συνάρτηση (δοκιμάζεται εκτός TagoIO) ── */
+function build(cons, tp, net){
+  var T0 = cons.time, TA = tp ? tp.time : null;
+  var fieldId = {}; cons.fld.forEach(function(f, k){ fieldId[f.i] = k; });
+  var F = cons.fld.map(function(f, k){
+    var bMs = f.b ? Date.parse(f.b + ':00Z') : null;
+    return { k:k, id:f.i, n:f.n, c:f.c || '', pu:f.pu || '', cr:f.cr || '', sb:!!f.sb, ca:f.ca || '', hotel:f.p === 'hotel_volta', sa:f.sa || '', se:f.se || '',
+      bMs:bMs, calc:bMs ? (T0 - bMs <= 6 * H ? 'now' : 'old') : 'none', ins:[] }; });
+  var byE = {}, byN = {}, used = {};
+  (tp ? tp.items : []).forEach(function(a, i){ a._i = i; if (a.e && a.e.length === 8) byE[a.e] = a; byN[String(a.n || '').toLowerCase()] = a; });
+  var I = [], gws = [], internal = [];
+  cons.dev.forEach(function(x){
+    if (fieldId[x.i] != null) return;
+    if (x.g) { gws.push(x); return; }
+    var decl = (x.f || []).filter(function(k){ return F[k] && F[k].id !== x.i; });
+    if (!x.a && !decl.length) { internal.push(x); return; }
+    var a = (x.u && byE[x.u]) || byN[String(x.n || '').toLowerCase()] || null; if (a) used[a._i] = 1;
+    var r = { id:x.i, n:x.n, t:x.t || '', f:decl, tago:true, lora:!!x.a, act:a, c24:x.c24, perDay:x.c7 == null ? null : x.c7 / 7, s:x.s || 0, ret:x.r, w:!!x.w, err:!!x.e, flags:{} };
+    var tl = x.l ? new Date(x.l).getTime() : null;
+    if (a) { r.last = a.u || null; r.src = 'Actility'; r.alive = !!(a.u && TA - a.u < 24 * H); r.pk = a.k == null ? null : a.k; r.per = a.p; r.sf = a.s; r.dom = a.d || '';
+      r.age = a.u ? (TA - a.u) / DAY : null; }
+    else { r.last = tl; r.src = 'TagoIO'; r.alive = (x.c24 || 0) > 0; r.pk = null; r.age = tl ? (T0 - tl) / DAY : null; }
+    r.never = !r.alive && !(a && a.u) && !r.s && !(x.c7 > 0) && !tl;
+    r.st = r.alive ? (decl.length ? 'A' : 'B') : (r.never && !decl.length ? 'E' : (decl.length ? 'C' : 'D'));
+    if (decl.length > 1) r.flags.multi = 1;
+    if (r.w && decl.length) r.flags.stale = 1;
+    if (r.lora && !a && tp) r.flags.noact = 1;
+    if (a && a.u && a.u <= T0 && a.u >= T0 - 24 * H && !r.err && (x.c24 || 0) === 0) r.flags.broken = 1;   // πακέτο ΜΕΣΑ στο 24ωρο που μέτρησε το TagoIO, καμία εγγραφή
+    if (a && (x.c24 || 0) > 0 && (!a.u || a.u < T0 - 24 * H)) r.flags.derived = 1;                      // κανένα πακέτο στο ίδιο 24ωρο, κι όμως εγγραφές
+    if (a && r.alive && a.p != null && a.p >= 0.3) r.flags.weak = 1;
+    if (!r.alive && !r.never && r.age != null && r.age > 30) r.flags.sil30 = 1;
+    var m = /^(\d+)m/.exec(String(x.r || ''));
+    if (!r.alive && r.s > 0 && r.last && m) { var e = new Date(r.last); e.setUTCMonth(e.getUTCMonth() + Number(m[1]) + 1); r.exp = e.getTime(); }
+    I.push(r); decl.forEach(function(k){ F[k].ins.push(r); });
+  });
+  (tp ? tp.items : []).forEach(function(a){ if (used[a._i]) return;
+    I.push({ id:'tp' + a._i, n:a.n, t:'', f:[], tago:false, lora:true, act:a, c24:null, perDay:null, s:0, ret:'', w:false, flags:{}, last:a.u || null, src:'Actility',
+      alive:!!(a.u && TA - a.u < 24 * H), pk:a.k == null ? null : a.k, per:a.p, sf:a.s, dom:a.d || '', age:a.u ? (TA - a.u) / DAY : null, st:'X' }); });
+
+  /* εγγραφές αγρών: ίδια / υποσύνολα / χωρίς δικό τους όργανο */
+  var cnt = {}; F.forEach(function(f){ f.ins.forEach(function(r){ cnt[r.id] = (cnt[r.id] || 0) + 1; }); });
+  F.forEach(function(f){ f.key = f.ins.map(function(r){ return r.id; }).sort().join(',');
+    f.own = f.ins.filter(function(r){ return cnt[r.id] === 1; }).length; f.ownAlive = f.ins.filter(function(r){ return cnt[r.id] === 1 && r.alive; }).length; f.alive = f.ins.filter(function(r){ return r.alive; }).length; f.same = []; f.sub = []; });
+  var sets = {}; F.forEach(function(f){ if (f.key) (sets[f.key] = sets[f.key] || []).push(f); });
+  Object.keys(sets).forEach(function(k){ var L = sets[k]; if (L.length > 1) L.forEach(function(f){ f.same = L.filter(function(g){ return g !== f; }); }); });
+  F.forEach(function(f){ if (!f.key) return; var ids = {}; f.ins.forEach(function(r){ ids[r.id] = 1; });
+    F.forEach(function(g){ if (g === f || !g.key || g.key === f.key || g.ins.length <= f.ins.length) return; var gi = {}; g.ins.forEach(function(r){ gi[r.id] = 1; });
+      if (f.ins.every(function(r){ return gi[r.id]; })) f.sub.push(g); }); });
+  F.forEach(function(f){
+    f.kind = !f.ins.length ? 'empty' : f.same.length ? 'same' : f.sub.length ? 'sub' : f.own === 0 ? 'noown' : 'ok';
+    if (f.kind === 'noown') { var o = {}; f.ins.forEach(function(r){ r.f.forEach(function(k){ if (k !== f.k) o[k] = 1; }); }); f.shared = Object.keys(o).map(function(k){ return F[k]; }); } });
+  var dk = Object.keys(sets).filter(function(k){ return !sets[k][0].sub.length; }), distinct = dk.length;
+  var hotelSets = dk.filter(function(k){ return sets[k].some(function(f){ return f.hotel; }); }).length;
+
+  var CU = {}; F.forEach(function(f){ var c = f.c || '(χωρίς πελάτη)'; (CU[c] = CU[c] || { c:c, f:[], ins:{} }).f.push(f); f.ins.forEach(function(r){ CU[c].ins[r.id] = r; }); });
+  var customers = Object.keys(CU).map(function(c){ var o = CU[c], L = Object.keys(o.ins).map(function(k){ return o.ins[k]; });
+    return { c:c, f:o.f, nIns:L.length, alive:L.filter(function(r){ return r.alive; }).length, calc:o.f.filter(function(f){ return f.calc === 'now'; }).length,
+      dup:o.f.filter(function(f){ return f.kind === 'same' || f.kind === 'sub' || f.kind === 'noown'; }).length, s:L.reduce(function(a, r){ return a + r.s / Math.max(1, r.f.length); }, 0) }; })
+    .sort(function(a, b){ return b.f.length - a.f.length || a.c.localeCompare(b.c, 'el'); });
+
+  var bs = net && net.md && Array.isArray(net.md.bs) ? net.md.bs.slice() : [];
+  return { T0:T0, TA:TA, TN:net ? net.time : null, F:F, I:I, gws:gws, internal:internal, customers:customers, distinct:distinct, hotelSets:hotelSets, bs:bs, hasTp:!!tp,
+    nDev:cons.dev.length, sum:cons.sum, nCust:Object.keys(CU).filter(function(c){ return c !== '(χωρίς πελάτη)'; }).length };
+}
+
+/* ── ευρήματα: κάθε ένα με πλήθος, ονόματα, τι σημαίνει, τι κάνεις ── */
+function fieldLabel(f){ return f.n + ' …' + String(f.id).slice(-6); }
+function findings(M){
+  var out = [], I = M.I, F = M.F;
+  function ins(fn){ return I.filter(fn); }
+  function names(L, get, max){ max = max || 14; var a = L.slice(0, max).map(function(x){ return '<span class="badge">' + esc(get(x)) + '</span>'; }).join('');
+    return a + (L.length > max ? '<span class="muted"> και ' + (L.length - max) + ' ακόμη</span>' : ''); }
+  function add(sev, n, title, namesHtml, mean, act, go){ out.push({ sev:sev, n:n, title:title, names:namesHtml, mean:mean, act:act, go:go }); }
+  var seen = {}, groups = [];
+  F.forEach(function(f){ if (f.kind !== 'same' || seen[f.k]) return; var g = [f].concat(f.same); g.forEach(function(x){ seen[x.k] = 1; }); groups.push(g); });
+  add(2, groups.length, plural(groups.length, 'ομάδα εγγραφών αγρών έχει', 'ομάδες εγγραφών αγρών έχουν') + ' ακριβώς τα ίδια όργανα',
+    groups.map(function(g){ var both = g.filter(function(x){ return x.calc === 'now'; }).length;
+      return '<div>' + g.map(function(x){ return '<span class="badge b">' + esc(fieldLabel(x)) + '</span>'; }).join(' = ') + ' <span class="muted">' + plural(g[0].ins.length, 'όργανο', 'όργανα') +
+        (both > 1 ? ' · ο πυρήνας βγάζει συμβουλές και για τις ' + both : both === 1 ? ' · συμβουλές βγαίνουν μόνο για τη μία' : ' · καμία δεν παίρνει συμβουλές') + '</span></div>'; }).join(''),
+    'Το ίδιο χωράφι είναι γραμμένο δύο ή περισσότερες φορές. Όπου βγαίνουν συμβουλές και για τις δύο, ο πυρήνας κάνει τον ίδιο υπολογισμό δύο φορές κάθε ώρα.',
+    'Αποφασίζεις ποια εγγραφή μένει. Η άλλη σβήνεται ή της αφαιρούνται τα όργανα.', { view:'fld', fldf:'dup' });
+  var subs = F.filter(function(f){ return f.kind === 'sub' || f.kind === 'noown'; });
+  add(1, subs.length, plural(subs.length, 'εγγραφή αγρού δεν έχει', 'εγγραφές αγρών δεν έχουν') + ' κανένα δικό ' + (subs.length === 1 ? 'της' : 'τους') + ' όργανο',
+    subs.map(function(f){ var o = f.kind === 'sub' ? f.sub : f.shared; return '<div><span class="badge b">' + esc(fieldLabel(f)) + '</span> <span class="muted">' +
+      (f.kind === 'sub' ? 'και τα ' + f.ins.length + ' όργανά της είναι δηλωμένα επίσης στην: ' : 'τα ' + f.ins.length + ' όργανά της τα μοιράζεται με: ') +
+      o.slice(0, 5).map(function(g){ return esc(fieldLabel(g)); }).join(' · ') + (o.length > 5 ? ' και ' + (o.length - 5) + ' ακόμη' : '') + '</span></div>'; }).join(''),
+    'Η εγγραφή δείχνει μόνο όργανα που ανήκουν και σε άλλη εγγραφή. Είτε είναι δεύτερη όψη του ίδιου σημείου, είτε δανείζεται όργανα γειτονικού αγρού.',
+    'Ελέγχεις μία-μία αν χρειάζεται ως ξεχωριστή εγγραφή.', { view:'fld', fldf:'dup' });
+  var dead = F.filter(function(f){ return f.ins.length && !f.alive; });
+  add(2, dead.length, plural(dead.length, 'εγγραφή αγρού', 'εγγραφές αγρών') + ' όπου κανένα όργανο δεν στέλνει', names(dead, fieldLabel, 20),
+    'Ο αγρός υπάρχει στη Διαχείριση και μετρά ως εγκατάσταση, αλλά δεν έρχεται καμία μέτρηση.',
+    'Επίσκεψη ή απόφαση αν η εγκατάσταση είναι ακόμη ενεργή.', { view:'fld', fldf:'dead' });
+  var deadOwn = F.filter(function(f){ return f.alive > 0 && f.own > 0 && !f.ownAlive; });
+  add(2, deadOwn.length, plural(deadOwn.length, 'εγγραφή αγρού', 'εγγραφές αγρών') + ' όπου στέλνει μόνο όργανο κοινό με άλλες εγγραφές· κανένα δικό ' + (deadOwn.length === 1 ? 'της' : 'τους'), names(deadOwn, fieldLabel, 24),
+    'Φαίνονται ζωντανές επειδή μοιράζονται έναν σταθμό που δουλεύει. Τα όργανα που ανήκουν μόνο σε αυτές (σόνδες, ελεγκτές) είναι όλα σιωπηλά.',
+    'Επίσκεψη ή απόφαση αν οι ζώνες αυτές είναι ακόμη ενεργές.', { view:'fld', fldf:'deadown' });
+  var emp = F.filter(function(f){ return !f.ins.length; });
+  add(1, emp.length, plural(emp.length, 'εγγραφή αγρού', 'εγγραφές αγρών') + ' χωρίς κανένα όργανο δηλωμένο', names(emp, fieldLabel, 20),
+    'Εγγραφή χωρίς όργανα: μετρά στις εγκαταστάσεις, δεν μετρά τίποτα στο χωράφι.', 'Συμπληρώνεις τα όργανα ή σβήνεις την εγγραφή.', { view:'fld', fldf:'empty' });
+  var B = ins(function(r){ return r.st === 'B'; });
+  add(2, B.length, plural(B.length, 'όργανο στέλνει', 'όργανα στέλνουν') + ' μετρήσεις χωρίς να ανήκ' + (B.length === 1 ? 'ει' : 'ουν') + ' σε εγγραφή αγρού', names(B, function(r){ return r.n; }),
+    'Γράφουν μαζί <b>' + fmt(B.reduce(function(a, r){ return a + (r.perDay || 0); }, 0)) + ' εγγραφές την ημέρα</b> και κρατούν <b>' + fmtM(B.reduce(function(a, r){ return a + r.s; }, 0)) + '</b> αποθηκευμένες, που δεν εμφανίζονται σε κανένα ταμπλό.',
+    'Τα δηλώνεις σε αγρό ή τα απενεργοποιείς στο Actility για να σταματήσει η ροή.', { view:'ins', fst:'B' });
+  var C = ins(function(r){ return r.st === 'C'; }), C30 = C.filter(function(r){ return r.flags.sil30; });
+  var byF = {}; C.forEach(function(r){ r.f.forEach(function(k){ byF[k] = (byF[k] || 0) + 1; }); });
+  var topF = Object.keys(byF).sort(function(a, b){ return byF[b] - byF[a]; }).slice(0, 12);
+  add(2, C.length, plural(C.length, 'όργανο είναι δηλωμένο', 'όργανα είναι δηλωμένα') + ' σε αγρό αλλά δεν στέλν' + (C.length === 1 ? 'ει' : 'ουν') + ' (' + C30.length + ' πάνω από 30 ημέρες)',
+    topF.map(function(k){ return '<span class="badge">' + esc(F[k].n) + ': ' + byF[k] + '</span>'; }).join('') + (Object.keys(byF).length > 12 ? '<span class="muted"> και ' + (Object.keys(byF).length - 12) + ' ακόμη εγγραφές</span>' : ''),
+    'Δεν φέρνουν νέα δεδομένα, άρα δεν καταναλώνουν είσοδο. Κρατούν <b>' + fmtM(C.reduce(function(a, r){ return a + r.s; }, 0)) + '</b> παλιές εγγραφές, που σβήνονται μόνες τους όταν λήξει η διατήρηση (στήλη «Σημειώσεις»).',
+    'Για κάθε ένα: επίσκεψη, αντικατάσταση ή αφαίρεση από τον αγρό.', { view:'ins', fst:'C' });
+  var Dd = ins(function(r){ return r.st === 'D'; });
+  add(1, Dd.length, plural(Dd.length, 'όργανο σιωπηλό', 'όργανα σιωπηλά') + ' που δεν ανήκ' + (Dd.length === 1 ? 'ει' : 'ουν') + ' σε κανέναν αγρό', names(Dd, function(r){ return r.n; }),
+    'Έχουν στείλει στο παρελθόν, τώρα ούτε στέλνουν ούτε είναι δηλωμένα κάπου. Κρατούν ' + fmtM(Dd.reduce(function(a, r){ return a + r.s; }, 0)) + ' παλιές εγγραφές.',
+    'Αν δεν θα ξαναχρησιμοποιηθούν, μπαίνουν στην αποθήκη ή σβήνονται.', { view:'ins', fst:'D' });
+  var multi = ins(function(r){ return r.flags.multi; });
+  add(1, multi.length, plural(multi.length, 'όργανο είναι δηλωμένο', 'όργανα είναι δηλωμένα') + ' σε πάνω από μία εγγραφή αγρού',
+    multi.slice().sort(function(a, b){ return b.f.length - a.f.length; }).slice(0, 14).map(function(r){ return '<span class="badge">' + esc(r.n) + ': ' + r.f.length + '</span>'; }).join('') + (multi.length > 14 ? '<span class="muted"> και ' + (multi.length - 14) + ' ακόμη</span>' : ''),
+    'Κοινός σταθμός για γειτονικούς αγρούς είναι θεμιτός. Ελεγκτής βάνας ή σόνδα σε δύο εγγραφές συνήθως σημαίνει λάθος δήλωση.',
+    'Κοίτα πρώτα όσα δεν είναι μετεωρολογικοί σταθμοί.', { view:'ins', fflag:'multi' });
+  var stale = ins(function(r){ return r.flags.stale; });
+  add(1, stale.length, plural(stale.length, 'όργανο έχει', 'όργανα έχουν') + ' ετικέτα αποθήκης ενώ είναι δηλωμέν' + (stale.length === 1 ? 'ο' : 'α') + ' σε αγρό', names(stale, function(r){ return r.n; }),
+    'Η ετικέτα «αποθήκη» δεν σβήστηκε όταν τοποθετήθηκαν. Δεν μετρούν στα ελεύθερα.', 'Σβήνεται η ετικέτα storage από αυτά τα όργανα.', { view:'ins', fflag:'stale' });
+  var free = ins(function(r){ return r.st === 'E'; });
+  add(0, free.length, plural(free.length, 'όργανο δεν έχει', 'όργανα δεν έχουν') + ' στείλει ποτέ και δεν ανήκ' + (free.length === 1 ? 'ει' : 'ουν') + ' σε αγρό (ελεύθερα στην αποθήκη)', names(free, function(r){ return r.n; }, 20),
+    'Μηδέν εγγραφές, μηδέν κατανάλωση. Είναι μόνο καταχωρημένα.', 'Καμία ενέργεια.', { view:'ins', fst:'E' });
+  if (M.hasTp) {
+    var noact = ins(function(r){ return r.flags.noact; }), noactLive = noact.filter(function(r){ return r.alive; });
+    add(1, noact.length, plural(noact.length, 'όργανο του TagoIO δεν υπάρχει', 'όργανα του TagoIO δεν υπάρχουν') + ' στον τομέα του Actility που διαβάζουμε',
+      names(noact, function(r){ return r.n + (r.alive ? ' (στέλνει)' : ''); }, 20),
+      noactLive.length ? '<b>' + noactLive.length + '</b> από αυτά στέλνουν κανονικά στο TagoIO: έρχονται από άλλον τομέα του ίδιου λογαριασμού Actility, που ο λογαριασμός ανάγνωσης δεν βλέπει. Τα υπόλοιπα δεν έχουν ενεργοποιηθεί ποτέ στο Actility ή έχουν διαγραφεί από εκεί.'
+        : 'Δεν έχουν ενεργοποιηθεί ποτέ στο Actility ή έχουν διαγραφεί από εκεί.',
+      'Για όσα στέλνουν: μεταφορά στον δικό μας τομέα στο Actility, για να φαίνονται εδώ.', { view:'ins', fflag:'noact' });
+    var X = ins(function(r){ return r.st === 'X'; });
+    add(2, X.length, plural(X.length, 'όργανο υπάρχει', 'όργανα υπάρχουν') + ' στο Actility αλλά όχι στο TagoIO', names(X, function(r){ return r.n + (r.alive ? ' (στέλνει)' : ''); }, 20),
+      'Είναι καταχωρημένα στο δίκτυο χωρίς αντίστοιχη συσκευή στο TagoIO. Αν στέλνουν, τα πακέτα τους χάνονται.', 'Καταχώρηση στο TagoIO ή διαγραφή από το Actility.', { view:'ins', fst:'X' });
+    var br = ins(function(r){ return r.flags.broken; });
+    add(2, br.length, plural(br.length, 'όργανο έστειλε', 'όργανα έστειλαν') + ' πακέτο στο Actility και δεν γράφτηκε καμία εγγραφή στο TagoIO το ίδιο 24ωρο', names(br, function(r){ return r.n + (r.pk != null ? ': ' + r.pk + ' πακέτα' : ''); }),
+      'Το όργανο ακούγεται από το δίκτυο, αλλά στο TagoIO δεν μένει τίποτα: είτε η δρομολόγηση Actility → TagoIO δεν δουλεύει, είτε ο parser δεν κρατά καμία μεταβλητή από τα πακέτα του (π.χ. μόνο μηνύματα κατάστασης).',
+      'Έλεγχος στο Actility πού δρομολογείται το όργανο και τι περιέχουν τα πακέτα του.', { view:'ins', fflag:'broken' });
+    var der = ins(function(r){ return r.flags.derived; });
+    add(0, der.length, plural(der.length, 'σιωπηλό όργανο δέχεται', 'σιωπηλά όργανα δέχονται') + ' εγγραφές από ανάλυση', names(der, function(r){ return r.n + ': ' + fmt(r.c24) + '/24ω'; }),
+      'Το όργανο δεν στέλνει, αλλά μια ανάλυση γράφει πάνω του (π.χ. ωριαία βροχή). Γι’ αυτό το «τελευταίο σήμα» του TagoIO το δείχνει ζωντανό ενώ δεν είναι.', 'Καμία· για ζωντάνια ισχύει η στήλη του Actility.', { view:'ins', fflag:'derived' });
+    var weak = ins(function(r){ return r.flags.weak; });
+    add(1, weak.length, plural(weak.length, 'όργανο χάνει', 'όργανα χάνουν') + ' πάνω από 30 % των πακέτων', names(weak, function(r){ return r.n + ': ' + fmt(100 * r.per) + ' %'; }),
+      'Στέλνουν, αλλά το δίκτυο χάνει μεγάλο μέρος. Οι μετρήσεις έχουν κενά.', 'Έλεγχος θέσης κεραίας ή απόστασης από πύλη.', { view:'ins', fflag:'weak' });
+  }
+  var disc = M.bs.filter(function(b){ return b.c !== 'CNX'; });
+  add(2, disc.length, plural(disc.length, 'πύλη αποσυνδεδεμένη', 'πύλες αποσυνδεδεμένες') + ' από το Actility', names(disc, function(b){ return b.n + ' — τελευταίο πακέτο ' + utc(b.u, 1); }, 20),
+    'Όσα όργανα ακούγονταν μόνο από αυτές τις πύλες δεν στέλνουν.', 'Έλεγχος ρεύματος και σύνδεσης στο σημείο.', { view:'gw', gwf:'disc' });
+  return out;
+}
+
+/* ── απόδοση ── */
+function stChip(s){ var o = ST[s]; return '<span class="st"><span class="sw" style="background:' + o.c + '"></span>' + o.i + ' ' + esc(o.l) + '</span>'; }
+function calcTxt(f){ return f.calc === 'now' ? '<span class="badge g">ναι</span>' : f.calc === 'old' ? '<span class="badge o">σταμάτησε ' + utc(f.bMs, 1) + '</span>' : '<span class="muted">όχι</span>'; }
+function purposeTxt(f){ var m = { agronomy:'γεωπονική συμβουλή', weather:'μόνο καιρός', monitoring:'μόνο μετρήσεις', automation:'αυτοματισμός' }; return m[f.pu] || (f.pu ? f.pu : ''); }
+function kindTxt(f){
+  if (f.kind === 'empty') return '<span class="badge rd">κανένα όργανο δηλωμένο</span>';
+  if (f.kind === 'same') return '<span class="badge o">ίδια όργανα με: ' + f.same.map(function(g){ return esc(fieldLabel(g)); }).join(' · ') + '</span>';
+  if (f.kind === 'sub') return '<span class="badge o">όλα τα όργανά της ανήκουν και στην: ' + f.sub.slice(0, 3).map(function(g){ return esc(fieldLabel(g)); }).join(' · ') + '</span>';
+  if (f.kind === 'noown') return '<span class="badge o">κανένα δικό της όργανο</span>';
+  return ''; }
+
+function viewSum(M){
+  var I = M.I, F = M.F, tago = I.filter(function(r){ return r.tago; }), lora = tago.filter(function(r){ return r.lora; });
+  var alive = tago.filter(function(r){ return r.alive; }).length, never = tago.filter(function(r){ return r.st === 'E'; }).length;
+  var calc = F.filter(function(f){ return f.calc === 'now'; }).length, hotel = F.filter(function(f){ return f.hotel; }).length;
+  var dupF = F.filter(function(f){ return f.kind === 'same' || f.kind === 'sub' || f.kind === 'noown'; }).length, emptyF = F.filter(function(f){ return f.kind === 'empty'; }).length;
+  var tpN = M.hasTp ? I.filter(function(r){ return r.act; }).length : null, tpAlive = M.hasTp ? I.filter(function(r){ return r.act && r.alive; }).length : null;
+  var dom = {}; I.forEach(function(r){ if (r.act) dom[r.dom || 'χωρίς τομέα'] = (dom[r.dom || 'χωρίς τομέα'] || 0) + 1; });
+  var free = I.filter(function(r){ return r.w && !r.f.length; }).length, wAll = I.filter(function(r){ return r.w; }).length;
+  var bsC = M.bs.filter(function(b){ return b.c === 'CNX'; }).length;
+  function row(n, where, what, how){ return '<tr><td class="big">' + n + '</td><td><b>' + where + '</b><div class="muted">' + what + '</div></td><td>' + how + '</td></tr>'; }
+  var h = '<div class="tw"><table><thead><tr><th class="r">Αριθμός</th><th>Πού τον βλέπεις και τι μετρά</th><th>Από τι αποτελείται</th></tr></thead><tbody>' +
+    row(F.length, 'Διαχείριση · «εγκαταστάσεις»', 'Εγγραφές αγρών στο TagoIO. Όχι χωράφια.',
+      '<b>' + M.distinct + '</b> διαφορετικά σύνολα οργάνων' + (M.hotelSets > 1 ? ' (<b>' + (M.distinct - M.hotelSets + 1) + '</b> αν οι ' + hotel + ' ζώνες του ξενοδοχείου μετρήσουν ως μία εγκατάσταση)' : '') + '. ' +
+      plural(dupF, 'εγγραφή δείχνει', 'εγγραφές δείχνουν') + ' μόνο σε όργανα άλλης εγγραφής, ' + plural(emptyF, 'δεν έχει', 'δεν έχουν') + ' κανένα όργανο.') +
+    row(M.nCust, 'Διαχείριση · «πελάτες»', 'Διαφορετικά ονόματα πελάτη πάνω στις εγγραφές αγρών.', plural(F.filter(function(f){ return !f.c; }).length, 'εγγραφή αγρού δεν έχει', 'εγγραφές αγρών δεν έχουν') + ' πελάτη.') +
+    row(calc, 'Έλεγχος στόλου · «αγροί»', 'Εγγραφές αγρών για τις οποίες ο πυρήνας έβγαλε συμβουλές τις τελευταίες 6 ώρες.',
+      'Οι άλλες ' + (F.length - calc) + ' είναι: ' + ['weather', 'monitoring', 'automation'].map(function(p){ var n = F.filter(function(f){ return f.calc !== 'now' && f.pu === p; }).length; return n + ' «' + purposeTxt({ pu:p }) + '»'; }).join(', ') +
+      ', ' + F.filter(function(f){ return f.calc !== 'now' && ['weather', 'monitoring', 'automation'].indexOf(f.pu) < 0; }).length + ' χωρίς δηλωμένο σκοπό.') +
+    row(M.nDev, 'TagoIO · «Devices»', 'Κάθε εγγραφή του TagoIO, όχι μόνο όργανα. Και ο αγρός είναι «συσκευή».',
+      F.length + ' εγγραφές αγρών + <b>' + tago.length + ' όργανα</b> + ' + M.gws.length + ' εγγραφές πυλών + ' + M.internal.length + ' εσωτερικές (πελάτες, ρυθμίσεις, εξαγωγές).') +
+    (M.hasTp ? row(tpN, 'Actility · «Devices»', 'Όργανα LoRaWAN στον τομέα που βλέπει ο λογαριασμός ανάγνωσης (' + esc(Object.keys(dom).join(', ')) + ').',
+      '<b>' + tpAlive + '</b> έστειλαν πακέτο το τελευταίο 24ωρο, ' + (tpN - tpAlive) + ' όχι. ' + I.filter(function(r){ return r.st === 'X'; }).length + ' δεν υπάρχουν στο TagoIO. Όργανα άλλων τομέων του ίδιου λογαριασμού Actility δεν φαίνονται εδώ.')
+      : row('—', 'Actility · «Devices»', 'Δεν έχει διαβαστεί ακόμη η λίστα οργάνων του Actility.', 'Η ζωντάνια παρακάτω βγαίνει προσωρινά από τις εγγραφές του TagoIO.')) +
+    row(alive, 'Όργανα που στέλνουν τώρα', 'Από τα ' + tago.length + ' όργανα του TagoIO, όσα έδωσαν πακέτο το τελευταίο 24ωρο.',
+      (tago.length - alive - never) + ' σιωπηλά, ' + never + ' δεν έστειλαν ποτέ. ' + lora.length + ' είναι στο δίκτυο LoRaWAN Actility, ' + (tago.length - lora.length) + ' σε άλλη σύνδεση.') +
+    row(free, 'Διαχείριση · «ελεύθερα στην αποθήκη»', 'Όργανα με ετικέτα αποθήκης που δεν είναι δηλωμένα σε αγρό.', 'Ετικέτα αποθήκης έχουν ' + wAll + '. Τα ' + (wAll - free) + ' δουλεύουν ήδη σε αγρό.') +
+    (M.bs.length ? row(M.bs.length, 'Actility · «Base stations»', 'Πύλες στον τομέα μας.', bsC + ' συνδεδεμένες, ' + (M.bs.length - bsC) + ' όχι. Στο TagoIO υπάρχουν ' + M.gws.length + ' εγγραφές πυλών με ' + fmt(M.gws.reduce(function(a, x){ return a + (x.s || 0); }, 0)) + ' εγγραφές συνολικά.') : '') +
+    '</tbody></table></div>';
+  var Fd = findings(M), yes = Fd.filter(function(x){ return x.n > 0; }).sort(function(a, b){ return b.sev - a.sev; }), no = Fd.filter(function(x){ return !x.n; });
+  h += '<h2>Ευρήματα (' + yes.length + ')</h2>';
+  yes.forEach(function(x, i){ h += '<div class="find s' + x.sev + '"><div class="t">' + esc(x.title) + '</div><div class="names">' + x.names + '</div>' +
+    '<div class="m"><b>Τι σημαίνει:</b> ' + x.mean + '</div><div class="m"><b>Τι κάνεις:</b> ' + x.act + ' <button class="link" data-go="' + esc(JSON.stringify(x.go)) + '">Δείξε τα</button></div></div>'; });
+  if (no.length) h += '<p class="muted" style="font-size:13px">Έλεγχοι χωρίς εύρημα: ' + no.map(function(x){ return esc(x.title.replace(/^0 /, '')); }).join(' · ') + '.</p>';
+  return h;
+}
+
+function viewFld(M){
+  var f = state.fldf, q = state.q;
+  function okF(x){ return (f === 'all' || (f === 'dup' && (x.kind === 'same' || x.kind === 'sub' || x.kind === 'noown')) || (f === 'dead' && x.ins.length && !x.alive) || (f === 'deadown' && x.alive > 0 && x.own > 0 && !x.ownAlive) || (f === 'empty' && !x.ins.length) ||
+      (f === 'calc' && x.calc === 'now') || (f === 'nocalc' && x.calc !== 'now')) &&
+    (!q || (x.n + ' ' + x.c + ' ' + x.cr + ' ' + x.id + ' ' + x.ins.map(function(r){ return r.n; }).join(' ')).toLowerCase().indexOf(q) >= 0); }
+  var chips = [['all', 'Όλες', M.F.length], ['calc', 'Με συμβουλές πυρήνα', M.F.filter(function(x){ return x.calc === 'now'; }).length], ['nocalc', 'Χωρίς συμβουλές', M.F.filter(function(x){ return x.calc !== 'now'; }).length],
+    ['dup', 'Ίδια ή κοινά όργανα με άλλη', M.F.filter(function(x){ return x.kind === 'same' || x.kind === 'sub' || x.kind === 'noown'; }).length],
+    ['dead', 'Κανένα όργανο δεν στέλνει', M.F.filter(function(x){ return x.ins.length && !x.alive; }).length],
+    ['deadown', 'Στέλνει μόνο κοινό όργανο', M.F.filter(function(x){ return x.alive > 0 && x.own > 0 && !x.ownAlive; }).length], ['empty', 'Χωρίς όργανα', M.F.filter(function(x){ return !x.ins.length; }).length]];
+  var h = '<div class="bar">' + chips.map(function(c){ return '<button class="chipb' + (f === c[0] ? ' on' : '') + '" data-fldf="' + c[0] + '">' + c[1] + ' <b>' + c[2] + '</b></button>'; }).join('') +
+    '<input type="search" id="q" placeholder="Αναζήτηση αγρού, πελάτη ή οργάνου…" value="' + esc(state.q) + '" /></div>';
+  h += '<div class="tw"><table><thead><tr><th>Πελάτης · εγγραφή αγρού</th><th>Σκοπός · καλλιέργεια</th><th>Συμβουλές πυρήνα</th><th class="r">Όργανα</th><th class="r">Στέλνουν</th><th class="r">Δικά της</th><th>Παρατήρηση</th></tr></thead><tbody>';
+  var shown = 0;
+  M.customers.forEach(function(c){
+    var L = c.f.filter(okF); if (!L.length) return; shown += L.length;
+    var key = 'c' + c.c, op = state.open[key] || !!q || f !== 'all';
+    h += '<tr class="grp" data-o="' + esc(key) + '"><td>' + (op ? '▾ ' : '▸ ') + esc(c.c) + ' <span class="muted">· ' + plural(c.f.length, 'εγγραφή', 'εγγραφές') + '</span></td><td></td><td>' + c.calc + ' από ' + c.f.length + '</td>' +
+      '<td class="r">' + c.nIns + '</td><td class="r">' + (c.nIns && !c.alive ? '<b>0</b> ⚠' : c.alive) + '</td><td></td><td>' + (c.dup ? '<span class="badge o">' + c.dup + ' με όργανα άλλης εγγραφής</span>' : '') + '</td></tr>';
+    if (!op) return;
+    L.slice().sort(function(a, b){ return a.n.localeCompare(b.n, 'el'); }).forEach(function(x){
+      var fk = 'f' + x.k, fo = state.open[fk];
+      h += '<tr class="subr grp" data-o="' + fk + '"><td style="padding-left:24px">' + (fo ? '▾ ' : '▸ ') + esc(x.n) + ' <span class="muted">…' + esc(String(x.id).slice(-6)) + (x.ca ? ' · από ' + esc(x.ca) : '') + '</span></td>' +
+        '<td style="font-weight:400">' + [purposeTxt(x), x.cr.replace(/,/g, ', ')].filter(Boolean).map(esc).join(' · ') + '</td><td style="font-weight:400">' + calcTxt(x) + '</td><td class="r">' + x.ins.length + '</td>' +
+        '<td class="r">' + (x.ins.length && !x.alive ? '<b>0</b> ⚠' : x.alive) + '</td><td class="r">' + x.own + (x.own ? ' <span class="muted">(' + x.ownAlive + ' στέλνουν)</span>' : '') + '</td><td style="font-weight:400">' + kindTxt(x) + '</td></tr>';
+      if (fo) x.ins.slice().sort(function(a, b){ return a.n.localeCompare(b.n); }).forEach(function(r){
+        h += '<tr class="subr"><td style="padding-left:48px">' + esc(r.n) + '</td><td>' + esc(typeName(r.t)) + '</td><td colspan="2">' + stChip(r.st) + '</td><td colspan="2" class="muted">' + lastTxt(r) + '</td><td>' +
+          (r.f.length > 1 ? '<span class="badge b">και σε: ' + r.f.filter(function(k){ return k !== x.k; }).map(function(k){ return esc(M.F[k].n); }).join(' · ') + '</span>' : '') + '</td></tr>'; });
+    });
+  });
+  h += '</tbody></table></div><p class="muted" style="font-size:12.5px">' + shown + ' εγγραφές. «Στέλνουν» = όργανα με πακέτο το τελευταίο 24ωρο. «Δικά της» = όργανα που δεν είναι δηλωμένα σε καμία άλλη εγγραφή αγρού. Πάτα σε πελάτη και μετά σε εγγραφή για να δεις τα όργανα.</p>';
+  return h;
+}
+
+function lastTxt(r){ if (!r.last) return r.never || r.st === 'E' || r.st === 'X' ? 'ποτέ' : '—'; return utc(r.last) + (r.age != null && r.age >= 2 ? ' · πριν ' + fmt(r.age) + ' ημ.' : '') + (r.src === 'TagoIO' ? ' <span class="badge">από TagoIO</span>' : ''); }
+function viewIns(M){
+  var I = M.I, q = state.q;
+  var h = '<div class="stack">' + Object.keys(ST).map(function(s){ var n = I.filter(function(r){ return r.st === s; }).length; if (!n) return '';
+      return '<div class="' + (ST[s].dk ? 'dk ' : '') + (state.fst && state.fst !== s ? 'off' : '') + '" style="flex:' + n + ' 0 0; background:' + ST[s].c + '" data-st="' + s + '" data-tip="' + esc(ST[s].l + ': ' + n + ' από ' + I.length) + '">' + (n / I.length > 0.04 ? n : '') + '</div>'; }).join('') + '</div>';
+  h += '<div class="bar">' + Object.keys(ST).map(function(s){ var n = I.filter(function(r){ return r.st === s; }).length; if (!n) return '';
+      return '<button class="chipb' + (state.fst === s ? ' on' : '') + '" data-st="' + s + '"><span class="sw" style="background:' + ST[s].c + '"></span> ' + ST[s].i + ' ' + ST[s].l + ' <b>' + n + '</b></button>'; }).join('') + '</div>';
+  h += '<div class="bar">' + Object.keys(FLAG).map(function(k){ var n = I.filter(function(r){ return r.flags[k]; }).length; if (!n) return '';
+      return '<button class="chipb' + (state.fflag === k ? ' on' : '') + '" data-flag="' + k + '">' + FLAG[k] + ' <b>' + n + '</b></button>'; }).join('') +
+    '<input type="search" id="q" placeholder="Αναζήτηση οργάνου, τύπου ή αγρού…" value="' + esc(state.q) + '" /></div>';
+  var L = I.filter(function(r){ return (!state.fst || r.st === state.fst) && (!state.fflag || r.flags[state.fflag]) &&
+    (!q || (r.n + ' ' + typeName(r.t) + ' ' + r.f.map(function(k){ return M.F[k].n + ' ' + M.F[k].c; }).join(' ')).toLowerCase().indexOf(q) >= 0); });
+  var ord = 'ABCDEX'; L.sort(function(a, b){ return ord.indexOf(a.st) - ord.indexOf(b.st) || (b.age || 0) - (a.age || 0) || a.n.localeCompare(b.n); });
+  h += '<p class="muted" style="font-size:12.5px; margin:0 0 6px">' + L.length + ' όργανα · ' + fmt(L.reduce(function(a, r){ return a + (r.perDay || 0); }, 0)) + ' εγγραφές/ημέρα στο TagoIO · ' + fmtM(L.reduce(function(a, r){ return a + r.s; }, 0)) + ' αποθηκευμένες</p>';
+  h += '<div class="tw" style="max-height:640px"><table><thead><tr><th>Όργανο</th><th>Τι είναι</th><th>Κατάσταση</th><th>Τελευταίο σήμα</th><th class="r">Πακέτα 24ω</th><th>Δηλωμένο σε</th><th class="r">Εγγραφές/ημέρα</th><th class="r">Αποθηκευμένες</th><th>Σημειώσεις</th></tr></thead><tbody>';
+  L.forEach(function(r){
+    var notes = Object.keys(r.flags).filter(function(k){ return k !== 'sil30' && k !== 'multi'; }).map(function(k){ return '<span class="badge ' + (k === 'broken' ? 'rd' : 'o') + '">' + esc(FLAG[k]) + '</span>'; }).join('') +
+      (r.flags.weak ? '' : (r.alive && r.per != null && r.per >= 0.1 ? '<span class="badge">χάνει ' + fmt(100 * r.per) + ' % των πακέτων</span>' : '')) +
+      (r.exp ? '<span class="badge">οι παλιές εγγραφές σβήνουν ως ' + p2(new Date(r.exp).getUTCMonth() + 1) + '/' + new Date(r.exp).getUTCFullYear() + '</span>' : '') +
+      (r.w && !r.flags.stale ? '<span class="badge">ετικέτα αποθήκης</span>' : '');
+    h += '<tr class="row"><td>' + esc(r.n) + '</td><td>' + esc(typeName(r.t)) + '</td><td>' + stChip(r.st) + '</td><td>' + lastTxt(r) + '</td><td class="r">' + (r.pk == null ? '—' : fmt(r.pk)) + '</td>' +
+      '<td>' + (r.f.length ? r.f.map(function(k){ return esc(M.F[k].n); }).join(' · ') + (r.f.length > 1 ? ' <span class="badge b">' + r.f.length + ' εγγραφές</span>' : '') : '<span class="muted">—</span>') + '</td>' +
+      '<td class="r">' + (r.tago ? fmt(r.perDay) : '—') + '</td><td class="r">' + (r.tago ? fmt(r.s) : '—') + '</td><td>' + notes + '</td></tr>'; });
+  h += '</tbody></table></div><p class="muted" style="font-size:12.5px">«Τελευταίο σήμα» και «Πακέτα 24ω»: από το Actility, όπου το όργανο υπάρχει εκεί· αλλιώς από την τελευταία εγγραφή στο TagoIO (σημειώνεται). ' +
+    '«Εγγραφές/ημέρα»: μέσος όρος 7 ημερών στο TagoIO· μία εγγραφή = μία μεταβλητή, όχι ένα πακέτο.</p>';
+  return h;
+}
+
+function viewGw(M){
+  if (!M.bs.length) return '<div class="empty">Δεν έχει διαβαστεί ακόμη η κατάσταση των πυλών από το Actility.</div>';
+  var f = state.gwf, cn = M.bs.filter(function(b){ return b.c === 'CNX'; }).length;
+  var h = '<div class="bar">' + [['all', 'Όλες', M.bs.length], ['disc', 'Αποσυνδεδεμένες', M.bs.length - cn], ['cnx', 'Συνδεδεμένες', cn]].map(function(c){
+    return '<button class="chipb' + (f === c[0] ? ' on' : '') + '" data-gwf="' + c[0] + '">' + c[1] + ' <b>' + c[2] + '</b></button>'; }).join('') + '</div>';
+  var L = M.bs.filter(function(b){ return f === 'all' || (f === 'disc') === (b.c !== 'CNX'); }).sort(function(a, b){ return (a.c === 'CNX') - (b.c === 'CNX') || (a.u || 0) - (b.u || 0); });
+  var CN = { CNX:'συνδεδεμένη', DISC:'αποσυνδεδεμένη', NEVERCNX:'δεν συνδέθηκε ποτέ', UNKNOWN:'άγνωστη' };
+  h += '<div class="tw"><table><thead><tr><th>Πύλη</th><th>Κατάσταση στο Actility</th><th>Σε αυτή την κατάσταση από</th><th>Τελευταίο πακέτο οργάνου</th><th class="r">Συναγερμοί</th></tr></thead><tbody>';
+  L.forEach(function(b){ var ok = b.c === 'CNX', quiet = ok && (!b.u || M.TN - b.u > 24 * H);
+    h += '<tr class="row"><td>' + esc(b.n) + ' <span class="muted">' + esc(b.l) + '</span></td><td><span class="st"><span class="sw" style="background:' + (ok ? (quiet ? 'var(--warn)' : 'var(--good)') : 'var(--crit)') + '"></span>' + (ok ? '● ' : '✕ ') + esc(CN[b.c] || b.c || '—') +
+      (quiet ? ' · χωρίς πακέτο 24 ωρών' : '') + '</span></td><td>' + utc(b.s) + '</td><td>' + utc(b.u) + (b.u && M.TN - b.u > 2 * DAY ? ' · πριν ' + fmt((M.TN - b.u) / DAY) + ' ημ.' : '') + '</td><td class="r">' + (b.a || 0) + '</td></tr>'; });
+  h += '</tbody></table></div><p class="muted" style="font-size:12.5px">Πύλες του τομέα μας στο Actility, όπως διαβάστηκαν ' + utc(M.TN) + '. Στο TagoIO υπάρχουν ' + M.gws.length +
+    ' εγγραφές πυλών· δεν δέχονται μετρήσεις (' + fmt(M.gws.reduce(function(a, x){ return a + (x.c24 || 0); }, 0)) + ' εγγραφές το τελευταίο 24ωρο), άρα δεν καταναλώνουν.</p>';
+  return h;
+}
+
+function viewLim(M){
+  var A = M.sum.account || {}, L = A.limit || {}, U = A.used || {}, T = M.sum.totals || {};
+  var d = new Date(M.T0), dim = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate(), frac = (d.getUTCDate() - 1 + d.getUTCHours() / 24) / dim;
+  var rows = [['data_records', 'Αποθηκευμένες εγγραφές', 'Όσες εγγραφές κρατά σήμερα ο λογαριασμός. Πέφτει μόνο όταν λήγει η διατήρηση.', 0], ['input', 'Είσοδος', 'Εγγραφές που ήρθαν από όργανα και αναλύσεις μέσα στον μήνα.', 1],
+    ['output', 'Αναγνώσεις', 'Εγγραφές που διάβασαν αναλύσεις, εξαγωγές και API μέσα στον μήνα.', 1], ['analysis', 'Χρόνος αναλύσεων', 'Λεπτά εκτέλεσης αναλύσεων μέσα στον μήνα.', 1],
+    ['push_notification', 'Ειδοποιήσεις push', 'Μέσα στον μήνα.', 1], ['email', 'Email', 'Μέσα στον μήνα.', 1], ['sms', 'SMS', 'Μέσα στον μήνα.', 1], ['run_users', 'Χρήστες RUN', 'Λογαριασμοί πελατών.', 0], ['file_storage', 'Αρχεία', 'Χώρος αρχείων.', 0]];
+  var h = '<div class="note">Το TagoIO χρεώνει τα <b>όρια</b> που έχουν δεσμευτεί, όχι τη χρήση. Όταν κλείνει ένα όργανο πέφτει η χρήση· ο λογαριασμός πέφτει μόνο αν χαμηλώσει και το αντίστοιχο όριο. ' +
+    'Η μαύρη γραμμή δείχνει πού θα φτάσει η χρήση στο τέλος του μήνα με τον σημερινό ρυθμό.</div>';
+  h += '<div class="tw"><table><thead><tr><th>Όριο</th><th class="r">Χρήση έως ' + utc(M.T0, 1) + '</th><th class="r">Πρόβλεψη τέλους μήνα</th><th class="r">Όριο</th><th>Πόσο γεμάτο</th><th class="r">Αχρησιμοποίητο</th></tr></thead><tbody>';
+  var any = 0;
+  rows.forEach(function(r){ var l = Number(L[r[0]] != null ? L[r[0]] : (r[0] === 'data_records' ? L.data : NaN)), u = Number(U[r[0]] != null ? U[r[0]] : (r[0] === 'data_records' ? U.data : NaN));
+    if (!isFinite(l) || !l || !isFinite(u)) return; any++;
+    var proj = r[3] && frac > 0.08 ? u / frac : u, pu = 100 * u / l, pp = 100 * proj / l;
+    h += '<tr class="row"><td><b>' + r[1] + '</b><div class="muted" style="font-size:12.5px">' + r[2] + '</div></td><td class="r">' + fmtM(u) + '</td><td class="r">' + (r[3] ? fmtM(proj) : '—') + '</td><td class="r">' + fmtM(l) + '</td>' +
+      '<td><div class="meter"><i style="width:' + Math.min(100, pu) + '%;' + (pp >= 90 ? 'background:var(--crit)' : pp >= 75 ? 'background:var(--serious)' : '') + '"></i>' + (r[3] ? '<u style="left:' + Math.min(100, pp) + '%"></u>' : '') + '</div>' +
+      '<span class="muted" style="font-size:12.5px">' + fmt(pu) + ' % τώρα' + (r[3] ? ' · ' + fmt(pp) + ' % στο τέλος του μήνα' : '') + '</span></td><td class="r">' + fmt(Math.max(0, 100 - pp)) + ' %</td></tr>'; });
+  Object.keys(L).forEach(function(k){ if (rows.some(function(r){ return r[0] === k; }) || k === 'data') return; var l = Number(L[k]), u = Number(U[k]); if (!isFinite(l) || !l || !isFinite(u)) return; any++;
+    h += '<tr class="row"><td><b>' + esc(k) + '</b></td><td class="r">' + fmtM(u) + '</td><td class="r">—</td><td class="r">' + fmtM(l) + '</td><td><div class="meter"><i style="width:' + Math.min(100, 100 * u / l) + '%"></i></div>' +
+      '<span class="muted" style="font-size:12.5px">' + fmt(100 * u / l) + ' %</span></td><td class="r">' + fmt(Math.max(0, 100 - 100 * u / l)) + ' %</td></tr>'; });
+  h += '</tbody></table></div>';
+  if (!any) h = '<div class="empty">Η ημερήσια εικόνα δεν περιέχει τα όρια του λογαριασμού.</div>';
+  var byT = {}; M.I.filter(function(r){ return r.tago; }).forEach(function(r){ var k = typeName(r.t); var o = byT[k] || (byT[k] = { n:0, live:0, inp:0, s:0 }); o.n++; if (r.alive) o.live++; o.inp += r.perDay || 0; o.s += r.s; });
+  var totIn = Number(T.in7avg) || 1, totS = Number(T.stored) || 1;
+  h += '<h2>Ποια όργανα γεμίζουν την είσοδο και τον χώρο</h2><div class="tw"><table><thead><tr><th>Είδος οργάνου</th><th class="r">Όργανα</th><th class="r">Στέλνουν</th><th class="r">Εγγραφές/ημέρα</th><th class="r">Μερίδιο εισόδου</th><th class="r">Αποθηκευμένες</th><th class="r">Μερίδιο χώρου</th></tr></thead><tbody>';
+  Object.keys(byT).sort(function(a, b){ return byT[b].s - byT[a].s; }).forEach(function(k){ var o = byT[k];
+    h += '<tr class="row"><td>' + esc(k) + '</td><td class="r">' + o.n + '</td><td class="r">' + o.live + '</td><td class="r">' + fmt(o.inp) + '</td><td class="r">' + fmt(100 * o.inp / totIn, 1) + ' %</td><td class="r">' + fmtM(o.s) + '</td><td class="r">' + fmt(100 * o.s / totS, 1) + ' %</td></tr>'; });
+  var oth = { inp:0, s:0, n:0 }; M.internal.concat(M.gws).forEach(function(x){ oth.n++; oth.inp += (x.c7 || 0) / 7; oth.s += x.s || 0; });
+  var fid = {}; M.F.forEach(function(f){ fid[f.id] = 1; });
+  var fl = { inp:0, s:0 }; (state.cons ? state.cons.dev : []).forEach(function(x){ if (fid[x.i]) { fl.inp += (x.c7 || 0) / 7; fl.s += x.s || 0; } });
+  h += '<tr class="row"><td>εγγραφές αγρών (συμβουλές πυρήνα, ημερολόγια)</td><td class="r">' + M.F.length + '</td><td class="r">—</td><td class="r">' + fmt(fl.inp) + '</td><td class="r">' + fmt(100 * fl.inp / totIn, 1) + ' %</td><td class="r">' + fmtM(fl.s) + '</td><td class="r">' + fmt(100 * fl.s / totS, 1) + ' %</td></tr>';
+  h += '<tr class="row"><td>εσωτερικές συσκευές και εγγραφές πυλών</td><td class="r">' + oth.n + '</td><td class="r">—</td><td class="r">' + fmt(oth.inp) + '</td><td class="r">' + fmt(100 * oth.inp / totIn, 1) + ' %</td><td class="r">' + fmtM(oth.s) + '</td><td class="r">' + fmt(100 * oth.s / totS, 1) + ' %</td></tr>';
+  h += '</tbody></table></div>';
+  var sil = M.I.filter(function(r){ return r.tago && !r.alive && r.s > 0; }), ss = sil.reduce(function(a, r){ return a + r.s; }, 0);
+  h += '<p class="muted" style="font-size:13px">Τα ' + sil.length + ' σιωπηλά όργανα δεν προσθέτουν είσοδο. Κρατούν ' + fmtM(ss) + ' παλιές εγγραφές (' + fmt(100 * ss / totS, 1) + ' % του χώρου), που σβήνονται μόνες τους όταν λήξει η διατήρηση του καθενός.</p>';
+  return h;
+}
+
+function render(){
+  var M = state.M; if (!M) return;
+  $('sub').innerHTML = 'TagoIO: εικόνα ' + utc(M.T0) + ' (ανανεώνεται μία φορά την ημέρα) · Actility, όργανα: ' + (M.TA ? utc(M.TA) + ' (ανά 6 ώρες)' : '<b>δεν έχει διαβαστεί ακόμη</b>') +
+    ' · Actility, πύλες: ' + (M.TN ? utc(M.TN) + ' (κάθε ώρα)' : '—') + '. Μόνο προβολή.';
+  var v = state.view, keep = document.activeElement && document.activeElement.id === 'q', pos = keep ? document.activeElement.selectionStart : 0;
+  $('out').innerHTML = v === 'sum' ? viewSum(M) : v === 'fld' ? viewFld(M) : v === 'ins' ? viewIns(M) : v === 'gw' ? viewGw(M) : viewLim(M);
+  [].forEach.call(document.querySelectorAll('#seg button'), function(x){ x.classList.toggle('on', x.getAttribute('data-v') === v); });
+  if (keep && $('q')) { $('q').focus(); try { $('q').setSelectionRange(pos, pos); } catch (_e) {} }
+}
+document.addEventListener('click', function(e){
+  var b = e.target.closest('#seg button'); if (b) { state.view = b.getAttribute('data-v'); state.q = ''; render(); return; }
+  var go = e.target.closest('[data-go]'); if (go) { var g = JSON.parse(go.getAttribute('data-go')); state.view = g.view; state.fst = g.fst || null; state.fflag = g.fflag || null; state.fldf = g.fldf || 'all'; state.gwf = g.gwf || 'all'; state.q = ''; render(); window.scrollTo(0, 0); return; }
+  var s = e.target.closest('[data-st]'); if (s) { var k = s.getAttribute('data-st'); state.fst = state.fst === k ? null : k; render(); return; }
+  var fl = e.target.closest('[data-flag]'); if (fl) { var kk = fl.getAttribute('data-flag'); state.fflag = state.fflag === kk ? null : kk; render(); return; }
+  var ff = e.target.closest('[data-fldf]'); if (ff) { state.fldf = ff.getAttribute('data-fldf'); render(); return; }
+  var gf = e.target.closest('[data-gwf]'); if (gf) { state.gwf = gf.getAttribute('data-gwf'); render(); return; }
+  var gr = e.target.closest('tr.grp'); if (gr) { var o = gr.getAttribute('data-o'); state.open[o] = !state.open[o]; render(); }
+});
+document.addEventListener('input', function(e){ if (e.target && e.target.id === 'q') { state.q = e.target.value.trim().toLowerCase(); render(); } });
+document.addEventListener('mousemove', function(e){ var t = e.target.closest && e.target.closest('[data-tip]'), tip = $('tip');
+  if (!t) { tip.style.display = 'none'; return; } tip.textContent = t.getAttribute('data-tip'); tip.style.display = 'block'; tip.style.left = Math.min(e.clientX + 12, window.innerWidth - 330) + 'px'; tip.style.top = (e.clientY + 14) + 'px'; });
+function flatten(d){ var rows = []; if (Array.isArray(d)) d.forEach(function(x){ if (x && Array.isArray(x.result)) rows = rows.concat(x.result); else if (x && x.variable) rows.push(x); }); return rows; }
+if (window.TagoIO && window.TagoIO.ready) {
+  window.TagoIO.onStart(function(w){ try { if (w && Array.isArray(w.data)) ingest(flatten(w.data)); } catch (_e) {} render(); });
+  window.TagoIO.onRealtime(function(d){ try { ingest(flatten(d)); render(); } catch (_e) {} });
+  window.TagoIO.ready();
+} else if (window.SYS_MOCK) { ingest(window.SYS_MOCK); render(); }
+</script>
+</body>
+</html>

@@ -21,6 +21,13 @@
 // ΓΡΑΦΕΙ (όλα με το ίδιο `group` ανά εκτέλεση· το widget κρατά τη νεότερη ΠΛΗΡΗ ομάδα):
 //   consumption_chunk   value = αύξων αριθμός · metadata { kind: "dev"|"fld", part, parts, items }
 //   consumption_summary value = σύντομο κείμενο · metadata { parts, totals, account, window, ver }
+// T-SYSMAP-01 (23/12/2026) — επιπλέον στοιχεία για την καρτέλα «Χάρτης συστήματος» (καμία αλλαγή στα παλιά πεδία):
+//   συσκευή: u = τελευταία 8 ψηφία της ετικέτας eui (ταίριασμα με το ThingPark· ΟΧΙ ολόκληρο το DevEUI), a = δίκτυο LoRaWAN Actility,
+//            w = ετικέτα storage=yes («αποθήκη»), g = ετικέτα is_gateway=yes, ca = ημέρα δημιουργίας.
+//   αγρός:   pu = field_purpose, cr = καλλιέργειες της ρύθμισης, b = ώρα τελευταίου field_bundle (συμβουλές πυρήνα), sa/se = συνδρομή,
+//            sb = εγγραφή με subscriptionSandbox=yes χωρίς isField=yes, ca = ημέρα δημιουργίας.
+//   Αγρός πλέον = isField=yes Ή subscriptionSandbox=yes, όπως στη Διαχείριση (πριν μετρούσε 56 αντί για 58).
+//   Κόστος: +1 ανάγνωση ανά αγρό την ημέρα (τελευταίο field_bundle).
 // Ασφάλεια: αν η τελευταία ομάδα είναι νεότερη από MIN_GAP_H ώρες δεν ξαναγράφει (εκτός scope {"force":true}).
 
 "use strict";
@@ -30,7 +37,9 @@ const OVERSEER = "6a98855ca06e41000bfae024";   // «SAG Εποπτεία»
 const MIN_GAP_H = 20;
 const MAX_CHUNK_BYTES = 3500;                  // όπως το warehouse (~4 KB metadata ανά εγγραφή)
 const CONCURRENCY = 4;
-const VER = "T-CONSUMPTION-01";
+const VER = "T-CONSUMPTION-02";
+const ACTILITY_NET = "5ede22a7427104001c248b08";   // LoRaWAN Actility
+const BUNDLE_LOOKBACK_D = 60;
 
 // ---------- μετρητής αναγνώσεων (ίδιο μοτίβο με T-READMETER-03) — μόνο καταγραφή ----------
 const _RM = { calls: 0, recs: 0, agg: 0, aggRows: 0 };
@@ -52,6 +61,15 @@ async function pool(items, n, fn) {
   const out = new Array(items.length); let i = 0;
   await Promise.all(Array.from({ length: n }, async () => { while (i < items.length) { const k = i++; out[k] = await fn(items[k]).catch((e) => ({ err: e.message })); } }));
   return out;
+}
+// Αμιγείς (για δοκιμή) — T-SYSMAP-01.
+const isFieldDev = (d) => (d && d.tags || []).some((t) => t && t.key === "isField" && String(t.value).trim() === "yes") || tagOf(d, "subscriptionSandbox") === "yes";
+function eui8(d) { const e = tagOf(d, "eui").replace(/[^0-9a-fA-F]/g, ""); return e.length >= 8 ? e.slice(-8).toLowerCase() : ""; }
+function cropsOf(f) {
+  let cfg = null; try { cfg = JSON.parse(tagOf(f, "configuration") || "null"); } catch (_) { cfg = null; }
+  if (!cfg || typeof cfg !== "object") return "";
+  const list = Array.isArray(cfg.crops) ? cfg.crops.map((c) => c && c.cultivation_type) : [cfg.cultivation_type];
+  return list.filter((x) => typeof x === "string" && x).join(",").slice(0, 80);
 }
 const tagOf = (d, k) => { for (const t of (d && d.tags) || []) if (t && t.key === k && String(t.value || "").trim()) return String(t.value).trim(); return ""; };
 const num = (v) => { if (typeof v === "number") return v; if (Array.isArray(v) && v.length) return num(v[0].value != null ? v[0].value : v[0]); if (v && typeof v === "object" && v.value != null) return Number(v.value); const x = Number(v); return Number.isFinite(x) ? x : null; };
@@ -79,21 +97,35 @@ async function main() {
   if (prevAgeH < MIN_GAP_H && !force) { console.log("ΠΑΡΑΛΕΙΨΗ|τελευταία εικόνα πριν " + prevAgeH.toFixed(1) + " ω (< " + MIN_GAP_H + ")"); return; }
 
   // 1 · Όλες οι συσκευές (σε σελίδες).
-  const F = ["id", "name", "tags", "type", "chunk_retention", "chunk_period", "last_input", "active", "created_at"].map((f) => "fields[]=" + f).join("&");
+  const F = ["id", "name", "tags", "type", "chunk_retention", "chunk_period", "last_input", "active", "created_at", "network"].map((f) => "fields[]=" + f).join("&");
   const devs = [];
   for (let page = 1; page <= 20; page++) { const c = await api(`/device?amount=100&page=${page}&${F}`); devs.push(...(c || [])); if (!c || c.length < 100) break; }
 
   // 2 · Οι αγροί και ποιος ανήκει πού.
-  const fieldDevs = devs.filter((d) => tagOf(d, "isField") === "yes").sort((a, b) => String(a.name).localeCompare(String(b.name)));
+  const fieldDevs = devs.filter(isFieldDev).sort((a, b) => String(a.name).localeCompare(String(b.name)));
   const fields = []; const fIdx = {}; const owner = {}; let badJson = 0;
   for (const f of fieldDevs) {
     const k = fields.length; fIdx[f.id] = k;
     const client = tagOf(f, "clientName");
-    fields.push({ i: f.id, n: tagOf(f, "name") || String(f.name || "").replace(/^Field_/, ""), c: client && client !== "-" ? client : "", p: tagOf(f, "project") || "" });
+    const fo = { i: f.id, n: tagOf(f, "name") || String(f.name || "").replace(/^Field_/, ""), c: client && client !== "-" ? client : "", p: tagOf(f, "project") || "" };
+    const pu = tagOf(f, "field_purpose"), cr = cropsOf(f), sa = tagOf(f, "subscriptionActive"), se = tagOf(f, "subscriptionEnd");
+    if (pu) fo.pu = pu.slice(0, 16); if (cr) fo.cr = cr; if (sa) fo.sa = sa.slice(0, 4); if (se) fo.se = se.slice(0, 10);
+    if (f.created_at) fo.ca = String(f.created_at).slice(0, 10);
+    if (!(f.tags || []).some((t) => t && t.key === "isField" && String(t.value).trim() === "yes")) fo.sb = 1;
+    fields.push(fo);
     const raw = tagOf(f, "devices"); if (!raw) continue;
     let map; try { map = JSON.parse(raw); } catch (_) { badJson++; continue; }
     for (const id of Object.values(map || {})) if (typeof id === "string") { const o = owner[id] || (owner[id] = []); if (!o.includes(k)) o.push(k); }
   }
+
+  // 2β · T-SYSMAP-01: πότε έγραψε τελευταία φορά ο πυρήνας συμβουλές για κάθε αγρό (1 ανάγνωση ανά αγρό).
+  const bSince = new Date(t0 - BUNDLE_LOOKBACK_D * 864e5).toISOString();
+  const bres = await pool(fieldDevs, CONCURRENCY, async (f) => {
+    const r = await api(`/device/${f.id}/data?variables[]=field_bundle&qty=1&start_date=${bSince}`);
+    return (r && r[0] && r[0].time) ? String(r[0].time).slice(0, 16) : "";
+  });
+  let bundleErr = 0;
+  fieldDevs.forEach((f, k) => { const b = bres[k]; if (b && b.err) { bundleErr++; fields[k].be = 1; } else if (b) fields[k].b = b; });
 
   // 3 · Μετρήσεις ανά συσκευή.
   const nowIso = new Date(t0).toISOString();
@@ -117,6 +149,11 @@ async function main() {
     if (fIdx[d.id] != null && !own.includes(fIdx[d.id])) own.push(fIdx[d.id]);   // η συσκευή-αγρός ανήκει στον εαυτό της
     if (own.length) it.f = own;
     if (tagOf(d, "project") === "hotel_volta") it.h = 1;
+    const u8 = eui8(d); if (u8) it.u = u8;
+    if (d.network === ACTILITY_NET) it.a = 1;
+    if (tagOf(d, "storage") === "yes") it.w = 1;
+    if (tagOf(d, "is_gateway") === "yes") it.g = 1;
+    if (d.created_at) it.ca = String(d.created_at).slice(0, 10);
     return it;
   }).sort((a, b) => (b.c7 || 0) - (a.c7 || 0));
 
@@ -136,13 +173,13 @@ async function main() {
   fldChunks.forEach((list) => out.push({ variable: "consumption_chunk", value: out.length, group, metadata: { kind: "fld", part: out.length, parts, items: list } }));
   out.push({ variable: "consumption_summary", group,
     value: `${totals.devices} συσκευές · ${Math.round(totals.in7avg).toLocaleString("el-GR")} εγγραφές εισόδου/ημέρα (μέσος 7 ημ.) · ${(totals.stored / 1e6).toFixed(2).replace(".", ",")} εκατ. αποθηκευμένες`,
-    metadata: { parts, totals, account, window: { from7: d7, from24: d1, to: nowIso }, bad_json: badJson, ms: Date.now() - t0, ver: VER } });
+    metadata: { parts, totals, account, window: { from7: d7, from24: d1, to: nowIso }, bad_json: badJson, bundle_errors: bundleErr, ms: Date.now() - t0, ver: VER } });
   for (let i = 0; i < out.length; i += 10) await api(`/device/${OVERSEER}/data`, { method: "POST", body: JSON.stringify(out.slice(i, i + 10)) });
 
-  console.log(`ΓΡΑΦΤΗΚΕ|group=${group}|κομμάτια=${parts}|συσκευές=${totals.devices}|αγροί=${totals.fields}|είσοδος24=${totals.in24}|μέσος7=${totals.in7avg}|αποθήκευση=${totals.stored}|σφάλματα=${errs}|χαλασμένο JSON=${badJson}|ms=${Date.now() - t0}`);
+  console.log(`ΓΡΑΦΤΗΚΕ|group=${group}|κομμάτια=${parts}|συσκευές=${totals.devices}|αγροί=${totals.fields}|με συμβουλές=${fields.filter((f) => f.b).length}|σφάλματα bundle=${bundleErr}|είσοδος24=${totals.in24}|μέσος7=${totals.in7avg}|αποθήκευση=${totals.stored}|σφάλματα=${errs}|χαλασμένο JSON=${badJson}|ms=${Date.now() - t0}`);
 }
 
-if (typeof module !== "undefined" && module.exports) module.exports = { chunkBySize, num };
+if (typeof module !== "undefined" && module.exports) module.exports = { chunkBySize, num, isFieldDev, eui8, cropsOf };
 if (typeof process !== "undefined" && process.env && process.env.T_ANALYSIS_TOKEN) {
   main().catch((e) => console.log("ΣΦΑΛΜΑ|" + ((e && e.message) || e)))
     .finally(() => console.log("[T-READMETER] αναγνώσεις: " + _RM.recs + " εγγραφές σε " + (_RM.calls - _RM.agg) + " κλήσεις · συναθροίσεις " + _RM.agg + " (" + _RM.aggRows + " γραμμές)"));

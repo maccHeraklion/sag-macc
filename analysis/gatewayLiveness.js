@@ -692,17 +692,65 @@ async function tpReadNetwork(env) {
       if (!j || !j.more) break;
     }
   } catch (e) { console.log("TP|συναγερμοί: " + e.message); }
-  const devs = [];
+  const devs = [], full = [];
   try {
+    const _now = Date.now();
     for (let page = 1; page <= 6; page++) {
       const j = await tpGet(token, `/subscriptions/mine/devices?pageSize=100&pageIndex=${page}`);
+      for (const d of (j && j.briefs) || []) { try { full.push(tpDeviceItem(d, _now)); } catch (_e) { /* η σύντομη γραμμή γράφεται κανονικά */ } }
       for (const d of (j && j.briefs) || []) devs.push({ n: String(d.name || "").slice(0, 40), e: String(d.EUI || "").slice(-4),
         u: Number(d.lastUpTimestamp) || null, p: d.lastMeanPER == null ? null : Number(d.lastMeanPER),
         b: d.lastBatLevel == null ? null : Number(d.lastBatLevel), r: d.avgRSSI == null ? null : Number(d.avgRSSI) });
       if (!j || !j.more) break;
     }
   } catch (e) { console.log("TP|συσκευές: " + e.message); }
-  return { bs, devs };
+  return { bs, devs, full };
+}
+
+// ── T-SYSMAP-01 (23/12/2026) · ΤΑ ΟΡΓΑΝΑ ΤΟΥ THINGPARK ΕΝΑ-ΕΝΑ, για την καρτέλα «Χάρτης συστήματος» της Εποπτείας ─────────────
+// Η σύνοψη `tp_network` λέει μόνο ΠΟΣΑ όργανα σιωπούν. Η καρτέλα θέλει ΠΟΙΑ, για να τα ταιριάξει με τις συσκευές του TagoIO
+// (τελευταία 8 ψηφία του DevEUI· ολόκληρο το DevEUI ΔΕΝ γράφεται). Γράφονται κομμάτια `tp_device_chunk` με κοινό `group`,
+// ανά 6 ώρες (03, 09, 15, 21 UTC) μέσα στην ωριαία εκτέλεση, ή αμέσως με scope {"tp_devices":true} (τότε ΜΟΝΟ αυτά).
+// Πεδία (OpenAPI Device Manager 8.1, DeviceBrief): EUI, lastUpTimestamp (ms), historyUpDaily.val = 12 δίωρα πριν από το
+// τελευταίο πακέτο (πρώτο = το πιο πρόσφατο), lastMeanPER (0–1), lastSF, lastBatLevel (1–254, 0 = εξωτερική τροφοδοσία, 255 = άγνωστο),
+// domains[].name. Κόστος: 0 νέες κλήσεις στο ThingPark, ~4 εγγραφές ανά 6 ώρες στην Εποπτεία.
+const TP_DEV_CHUNK_BYTES = 3500;
+const TP_DEV_EVERY_H = 6, TP_DEV_AT_H = 3;
+function tpPackets24(d, now) {
+  const v = d && d.historyUpDaily && Array.isArray(d.historyUpDaily.val) ? d.historyUpDaily.val : null;
+  const u = Number(d && d.lastUpTimestamp) || 0;
+  if (!v || !u) return null;
+  const keep = Math.ceil((24 * 36e5 - (now - u)) / (2 * 36e5));   // πόσα δίωρα πέφτουν μέσα στο τελευταίο 24ωρο
+  if (keep <= 0) return 0;
+  let s = 0; for (let i = 0; i < Math.min(keep, v.length); i++) s += Number(v[i]) || 0;
+  return s;
+}
+function tpDeviceItem(d, now) {
+  const it = { n: String(d.name || "").slice(0, 40), e: String(d.EUI || "").slice(-8).toLowerCase(), u: Number(d.lastUpTimestamp) || null };
+  const k = tpPackets24(d, now); if (k != null) it.k = k;
+  if (d.lastMeanPER != null && Number.isFinite(Number(d.lastMeanPER))) it.p = Math.round(Number(d.lastMeanPER) * 100) / 100;
+  if (d.lastSF != null) it.s = Number(d.lastSF);
+  if (d.lastBatLevel != null) it.b = Number(d.lastBatLevel);
+  const dm = (Array.isArray(d.domains) ? d.domains : []).map((x) => x && x.name).filter(Boolean).join(",");
+  if (dm) it.d = dm.slice(0, 40);
+  return it;
+}
+function tpDeviceRows(full, now, maxBytes) {
+  const chunks = []; let cur = [], size = 2;
+  for (const it of full || []) {
+    const b = Buffer.byteLength(JSON.stringify(it), "utf8") + 1;
+    if (cur.length && size + b > maxBytes) { chunks.push(cur); cur = []; size = 2; }
+    cur.push(it); size += b;
+  }
+  if (cur.length) chunks.push(cur);
+  const group = String(now);
+  return chunks.map((items, i) => ({ variable: "tp_device_chunk", value: i, group,
+    metadata: { part: i, parts: chunks.length, n: (full || []).length, t: new Date(now).toISOString(), items } }));
+}
+function tpDeviceLog(full, rows) {
+  const dom = {}; for (const x of full) dom[x.d || "—"] = (dom[x.d || "—"] || 0) + 1;
+  return `TPDEV|όργανα=${full.length}|κομμάτια=${rows.length}|με EUI=${full.filter((x) => x.e.length === 8).length}`
+    + `|με μετρητή πακέτων=${full.filter((x) => x.k != null).length}|με πακέτο 24ω=${full.filter((x) => x.k > 0).length}|τομείς=${JSON.stringify(dom)}`;
 }
 function tpApplyRoster(roster, bs) {
   let n = 0;
@@ -742,6 +790,16 @@ function tpNetworkRecord(bs, devs, roster, now) {
   if (readScope().tp_probe) {
     try { await tpProbe(); } catch (e) { console.log("TP|ΣΦΑΛΜΑ|" + ((e && e.message) || e)); }
     console.log("══ gatewayLiveness · ΔΟΚΙΜΗ THINGPARK · ΤΕΛΟΣ (τίποτα δεν γράφτηκε) ══");
+    return;
+  }
+  if (readScope().tp_devices) {   // T-SYSMAP-01: άμεση ανανέωση των οργάνων του ThingPark· τίποτε άλλο δεν τρέχει ούτε γράφεται
+    try {
+      const tpn = await tpReadNetwork(readEnvMap());
+      const rows = tpDeviceRows(tpn.full, Date.now(), TP_DEV_CHUNK_BYTES);
+      if (rows.length) await api(`/device/${OVERSEER}/data`, { method: "POST", body: JSON.stringify(rows) });
+      console.log(tpDeviceLog(tpn.full, rows));
+    } catch (e) { console.log("TPDEV|ΣΦΑΛΜΑ|" + ((e && e.message) || e)); }
+    console.log("══ gatewayLiveness · ΟΡΓΑΝΑ THINGPARK · ΤΕΛΟΣ ══");
     return;
   }
   let reads = 0;
@@ -953,8 +1011,10 @@ function tpNetworkRecord(bs, devs, roster, now) {
         + ` ΟΧΙ χαλασμένα. Οι συσκευές-gateway της TagoIO ΔΕΝ στέλνουν δικά τους δεδομένα.` } });
 
   // 4α · T-TPREAD-02: η κατάσταση του ThingPark στον κατάλογο + σύνοψη. Αποτυχία = ο κατάλογος μένει με τις ετικέτες.
+  let tpFull = null;
   try {
     const tpn = await tpReadNetwork(readEnvMap());
+    tpFull = tpn.full;
     const nApplied = tpApplyRoster(roster, tpn.bs);
     const rec = tpNetworkRecord(tpn.bs, tpn.devs, roster, Date.now());
     out.push(rec);
@@ -988,6 +1048,15 @@ function tpNetworkRecord(bs, devs, roster, now) {
   } catch (e) { console.log("ΕΡΓΑΣΙΕΣ|σφάλμα " + ((e && e.message) || e)); }
 
   await api(`/device/${OVERSEER}/data`, { method: "POST", body: JSON.stringify(out) });
+
+  // 4α΄ · T-SYSMAP-01: τα όργανα του ThingPark ένα-ένα, ανά 6 ώρες. Χωριστή εγγραφή ΜΕΤΑ τις κάρτες πυλών: αν απορριφθεί, δεν τις αγγίζει.
+  try {
+    if (tpFull && tpFull.length && new Date(now).getUTCHours() % TP_DEV_EVERY_H === TP_DEV_AT_H) {
+      const tpRows = tpDeviceRows(tpFull, now, TP_DEV_CHUNK_BYTES);
+      await api(`/device/${OVERSEER}/data`, { method: "POST", body: JSON.stringify(tpRows) });
+      console.log(tpDeviceLog(tpFull, tpRows));
+    }
+  } catch (e) { console.log("TPDEV|σφάλμα " + ((e && e.message) || e)); }
 
   // 4δ · T-GWMAP-04: ο ενιαίος χάρτης. Τρέχει ΑΦΟΥ γραφτούν οι κάρτες πύλης, άρα δεν μπορεί να τις σταματήσει ούτε
   //      σφάλμα ούτε απόρριψη της εγγραφής. Χωρίς αγρούς δεν γράφει τίποτα: ο χάρτης θα δείξει ότι τα δεδομένα παλιώνουν.
