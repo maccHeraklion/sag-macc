@@ -314,7 +314,7 @@ function viewSum(M){
       : row('—', 'Actility · «Devices»', 'Δεν έχει διαβαστεί ακόμη η λίστα οργάνων του Actility.', 'Η ζωντάνια παρακάτω βγαίνει προσωρινά από τις εγγραφές του TagoIO.')) +
     row(alive, 'Όργανα που στέλνουν τώρα', 'Από τα ' + tago.length + ' όργανα του TagoIO, όσα έδωσαν πακέτο το τελευταίο 24ωρο.',
       (tago.length - alive - never) + ' σιωπηλά, ' + never + ' δεν έστειλαν ποτέ. ' + lora.length + ' είναι στο δίκτυο LoRaWAN Actility, ' + (tago.length - lora.length) + ' σε άλλη σύνδεση.') +
-    row(free, 'Διαχείριση · «ελεύθερα στην αποθήκη»', 'Όργανα με ετικέτα αποθήκης που δεν είναι δηλωμένα σε αγρό.', 'Ετικέτα αποθήκης έχουν ' + wAll + '. Τα ' + (wAll - free) + ' δουλεύουν ήδη σε αγρό.') +
+    row(free, 'Διαχείριση · «ελεύθερα στην αποθήκη»', 'Όργανα με ετικέτα αποθήκης που δεν είναι δηλωμένα σε αγρό.', 'Ετικέτα αποθήκης έχουν ' + wAll + '. ' + (wAll - free ? 'Από αυτά, ' + (wAll - free) + ' είναι ήδη δηλωμένα σε αγρό.' : 'Κανένα τους δεν είναι δηλωμένο σε αγρό.')) +
     (M.bs.length ? row(M.bs.length, 'Actility · «Base stations»', 'Πύλες στον τομέα μας.', bsC + ' συνδεδεμένες, ' + (M.bs.length - bsC) + ' όχι. Στο TagoIO αντιστοιχούν ' + M.gws.length + ' συσκευές-πύλες (κρατούν μαζί ' + fmt(M.gws.reduce(function(a, x){ return a + (x.s || 0); }, 0)) + ' εγγραφές δεδομένων).') : '') +
     '</tbody></table></div>';
   var Fd = findings(M), yes = Fd.filter(function(x){ return x.n > 0; }).sort(function(a, b){ return b.sev - a.sev; }), no = Fd.filter(function(x){ return !x.n; });
