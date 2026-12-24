@@ -36,7 +36,7 @@ aside{background:var(--side);color:var(--side-ink);padding:14px 10px;position:st
 .res{position:absolute;top:40px;left:0;right:0;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 24px rgba(16,24,40,.14);max-height:380px;overflow:auto;display:none}.res.on{display:block}
 .res a{display:flex;gap:10px;padding:8px 12px;cursor:pointer;color:var(--ink);font-weight:400;border-bottom:1px solid var(--line2)}.res a:hover{background:var(--panel2);text-decoration:none}.res small{color:var(--mute);margin-left:auto}
 .demo{font-size:11px;font-weight:600;color:var(--ok);background:var(--ok-bg);padding:3px 10px;border-radius:20px;white-space:nowrap;max-width:46%;overflow:hidden;text-overflow:ellipsis;cursor:default}
-.app{transition:grid-template-columns .18s}.app.mini{grid-template-columns:64px 1fr}.app.mini aside{padding:14px 8px}.app.mini .grp,.app.mini .lbl,.app.mini .brand>div:not(.logo),.app.mini .nav .cnt{display:none}.app.mini .brand{justify-content:center;padding:6px 0 12px}.app.mini .nav{justify-content:center;padding:9px 0}.app.mini .nav svg{width:18px;height:18px}
+.app{transition:grid-template-columns .18s}@media (min-width:861px){.app.mini{grid-template-columns:64px 1fr}.app.mini aside{padding:14px 8px}.app.mini .grp,.app.mini .lbl,.app.mini .brand>div:not(.logo),.app.mini .nav .cnt{display:none}.app.mini .brand{justify-content:center;padding:6px 0 12px}.app.mini .nav{justify-content:center;padding:9px 0}.app.mini .nav svg{width:18px;height:18px}}
 #mini{font-size:15px}
 .icon-btn{width:34px;height:34px;border:1px solid var(--line);background:var(--panel);border-radius:8px;cursor:pointer;display:grid;place-items:center}.icon-btn.burger{display:none}
 .avatar{width:32px;height:32px;border-radius:50%;background:var(--acc-weak);color:var(--acc);display:grid;place-items:center;font-weight:700;font-size:12px}
@@ -90,6 +90,44 @@ svg.chart text{fill:var(--mute);font-size:10px}
 @media (max-width:520px){.g4{grid-template-columns:1fr 1fr}.kpi .v{font-size:20px}.ph h2{font-size:18px}}
 .alert.bad{background:var(--bad-bg);color:var(--bad)}.fld textarea{border:1px solid var(--line);border-radius:8px;background:var(--panel);padding:8px 10px;font:inherit;resize:vertical;min-height:70px}
 .btn:disabled{opacity:.6;cursor:wait}
+/* Κινητό (T-ERP-MOBILE-01) */
+@media (max-width:860px){
+:root[data-theme="light"]{--ink2:#1d2939;--mute:#475467;--line:#d0d5dd;--line2:#e4e7ec}
+:root[data-theme="dark"]{--mute:#b3bfb9;--line:#36433c;--line2:#2c3731}
+#mini{display:none}
+body{font-size:16px;-webkit-text-size-adjust:100%}
+.icon-btn{width:44px;height:44px;font-size:18px;flex:none}
+.search svg{top:14px}.res{font-size:15px}
+.card,.grid>*{min-width:0}
+.top{gap:8px;height:62px}.top>span[style]{display:none}.search{min-width:0}.search input{height:44px;font-size:16px}
+.btn{height:auto;min-height:44px;font-size:15px;white-space:normal;text-align:left}.btn.s{min-height:38px;height:auto;font-size:14px}
+.inp,.fld input,.fld select{height:44px;font-size:16px;max-width:100%}.fld textarea{font-size:16px}
+.nav{padding:11px 10px;font-size:15.5px}
+.seg button{padding:10px 12px;font-size:14px}
+.sub,.tl span{font-size:13.5px}.kpi .l,.kpi .d{font-size:13.5px}.b{font-size:13px}.grp,.sec{font-size:12px}
+.b,.cat,.mono{white-space:normal}
+.content{overflow-wrap:break-word}
+.kan{grid-template-columns:minmax(0,1fr)}.col{min-height:0}
+.drawer .dh{padding:12px 16px}.drawer .db{padding:14px 16px}.drawer .df{padding:8px 10px;gap:6px}
+.drawer .df .btn{flex:1 0 auto;justify-content:center;white-space:nowrap;min-height:40px;font-size:14px;padding:0 10px}
+}
+@media (max-width:640px){
+.content{padding:12px}
+.g3,.g21{grid-template-columns:minmax(0,1fr)}
+.tw{overflow:visible}
+.tbl,.tbl tbody,.tbl tfoot,.tbl tr,.tbl td{display:block;width:100%}
+.tbl thead{display:none}
+.tbl tr{padding:10px 0;border-bottom:1px solid var(--line)}.tbl tr:last-child{border-bottom:0}
+.tbl td,.tbl td:first-child{min-width:0;border:0;padding:3px 14px}
+.tbl td[data-l]{display:flex;gap:12px;align-items:baseline;justify-content:space-between}
+.tbl td[data-l]::before{content:attr(data-l);flex:0 0 38%;color:var(--mute);font-size:13px}
+.tbl td>.cv{min-width:0;flex:1}
+.tbl td[data-l]>.cv{text-align:right}
+.tbl td:first-child{font-weight:600}
+.tbl td:empty{display:none}
+.tbl .num{white-space:normal;text-align:left}
+.tbl td[data-l]::before{text-align:left;font:400 13px/1.6 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+}
 </style>
 </head>
 <body>
@@ -530,7 +568,10 @@ function search(q){q=q.trim().toLowerCase();const r=$('#res');if(q.length<2){r.c
 seed();
 $('#q').addEventListener('input',e=>search(e.target.value));document.addEventListener('click',e=>{if(!e.target.closest('.search'))$('#res').classList.remove('on')});
 $('#dbg').onclick=closeD;document.addEventListener('keydown',e=>{if(e.key==='Escape')closeD()});$('#burger').onclick=()=>$('#side').classList.toggle('on');{const app=$('.app'),mb=$('#mini'),setMini=m=>{app.classList.toggle('mini',m);mb.textContent=m?'⇥':'⇤';try{localStorage.setItem('sag_erp_mini',m?'1':'0')}catch(e){}};let m0=null;try{m0=localStorage.getItem('sag_erp_mini')}catch(e){}setMini(m0===null?!!(window.TagoIO&&window.parent!==window):m0==='1');mb.onclick=()=>setMini(!app.classList.contains('mini'))}
-$('#theme').onclick=()=>{const r=document.documentElement,dk=r.dataset.theme?r.dataset.theme==='dark':matchMedia('(prefers-color-scheme: dark)').matches;r.dataset.theme=dk?'light':'dark'};
+$('#theme').onclick=()=>{const r=document.documentElement,dk=r.dataset.theme?r.dataset.theme==='dark':matchMedia('(prefers-color-scheme: dark)').matches;r.dataset.theme=dk?'light':'dark';try{localStorage.setItem('sag_erp_theme',r.dataset.theme)}catch(e){}};
+{let t=null;try{t=localStorage.getItem('sag_erp_theme')}catch(e){}if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;else if(matchMedia('(max-width:860px)').matches)document.documentElement.dataset.theme='light'}
+if(typeof MutationObserver==='function'){const narrow=matchMedia('(max-width:640px)');if(narrow.matches)$('#q').placeholder='Αναζήτηση…';const cards=()=>{if(!narrow.matches)return;document.querySelectorAll('table.tbl').forEach(tb=>{const h=[...tb.querySelectorAll('thead th')].map(x=>x.textContent.trim());tb.querySelectorAll('tbody tr,tfoot tr').forEach(tr=>[...tr.children].forEach((td,i)=>{if(td.dataset.m||!td.childNodes.length)return;td.dataset.m='1';if(i&&h[i]&&td.colSpan===1&&!(i===1&&h[0]==='Κωδ.'))td.dataset.l=h[i];const d=document.createElement('div');d.className='cv';while(td.firstChild)d.appendChild(td.firstChild);td.appendChild(d)}))})};new MutationObserver(cards).observe(document.body,{childList:true,subtree:true});narrow.addEventListener('change',cards);cards()}
+document.addEventListener('click',e=>{const side=$('#side');if(side.classList.contains('on')&&!e.target.closest('#side')&&!e.target.closest('#burger')){side.classList.remove('on');e.preventDefault();e.stopPropagation()}},true);
 /* ══════════ ΖΩΝΤΑΝΑ ΜΕΣΑ ΣΤΟ TAGOIO (Φάση 1Α) ══════════
    Ο τιμοκατάλογος έρχεται από τα δεδομένα του widget (costing_list, ίδια μορφή v4 με το Δημιουργία Προσφοράς).
    Χωρίς TagoIO (π.χ. αρχείο στον υπολογιστή) το demo δουλεύει με τα πλασματικά δεδομένα. Οι συναλλαγές μένουν πλασματικές ως τη Φάση 2. */
