@@ -20,11 +20,14 @@
  */
 // Runtime node-rt2025: χωρίς βιβλιοθήκες — REST API του TagoIO με fetch και το διακριτικό της ανάλυσης (T_ANALYSIS_TOKEN)·
 // δικαιώματα από πολιτική Access Management (ανάγνωση σταθμών/αγρών, εγγραφή station_health μόνο στους σταθμούς).
-const HEALTH_VERSION = "stationHealth v1.2 · 2026-12-10";   // T-PRESSURE-OFF-01: η αλλαγή −5,5 hPa του connector δεν είναι «απότομη αλλαγή»
+const HEALTH_VERSION = "stationHealth v1.3 · 2026-12-24";   // T-PRESSURE-OFF-01: η αλλαγή −5,5 hPa του connector δεν είναι «απότομη αλλαγή»
 // v1.1    // T-HEALTH-03: νυχτερινή σιωπή ≠ σιωπηλός σταθμός · γνωστά θέματα
 const KNOWN_DAYS = 3;                // T-HEALTH-03: εύρημα που κρατά ≥ 3 ημέρες = «γνωστό θέμα» (όχι νέα βλάβη στην κάρτα)
 const EVENING_FROM = 15, NIGHT_FROM = 17, WAKE_BY = 10;   // ώρες Ελλάδας: τελευταία μέτρηση απόγευμα, σιωπή μόνο νύχτα/πρωί
 const SHADOW = true;
+// T-HEALTH-04 (24/12/2026): ΜΙΑ συγκεντρωτική εγγραφή station_tasks/ημέρα στη συσκευή «SAG Εποπτεία», για τη λίστα «Εργασίες τεχνικού»
+// του γραφείου (τη διαβάζει ο gatewayLiveness). Η κάρτα του παραγωγού ΔΕΝ αλλάζει: το SHADOW μένει true.
+const OVERSEER = "6a98855ca06e41000bfae024";
 const TZ = "Europe/Athens";
 const H = 3600000;
 const P_MIN = 850, P_MAX = 1085, P_STEP = 6;
@@ -214,6 +217,7 @@ async function run(R, nowMs, log) {
   // εγγραφή
   const nowIso = new Date(nowMs).toISOString();
   let nBad = 0;
+  const tasks = [];   // T-HEALTH-04
   let wi = 0;
   async function writer() { while (wi < res.length) { const a = res[wi++]; await writeOne(a); } }
   async function writeOne(a) {
@@ -221,12 +225,19 @@ async function run(R, nowMs, log) {
       const prev = (await R.devices.getDeviceData(a.dev.id, { variables: ["station_health"], qty: 1 }) || [])[0];
       const checks = markChronic(mergeSince(a.checks, prev, nowIso), nowIso);   // T-HEALTH-03
       const status = worst(checks);
+      for (const c of checks) tasks.push({ dev: a.dev.id, n: a.dev.name, id: c.id, since: c.since, text: String(c.text_el || "").slice(0, 260) });   // T-HEALTH-04
       if (status !== "ok") { nBad++; log(`stationHealth|${a.dev.name}|${status}|` + checks.map((c) => c.id + (c.since !== nowIso ? "(από " + c.since.slice(0, 10) + ")" : "")).join(",")); }
       await R.devices.sendDeviceData(a.dev.id, [{ variable: "station_health", value: status, time: nowIso,
         metadata: { version: HEALTH_VERSION, shadow: SHADOW, checks, card_status: worst(checks.filter((c) => !c.chronic)), known: checks.filter((c) => c.chronic).map((c) => c.id), window_end: new Date(Math.floor(nowMs / H) * H).toISOString(), temp_hours: a.tHours, rain3_mm: a.rain3 == null ? null : r1(a.rain3), has_coords: !!a.dev.coords } }]);
     } catch (e) { log(`stationHealth: ${a.dev.name} σφάλμα εγγραφής ${e && e.message ? e.message : e}`); }
   }
   await Promise.all(Array.from({ length: CONCURRENCY }, writer));
+  // T-HEALTH-04: γράφεται ΚΑΙ με κενή λίστα, αλλιώς μια βλάβη που διορθώθηκε θα έμενε στη λίστα του γραφείου.
+  try {
+    tasks.sort((x, y) => String(x.n).localeCompare(String(y.n)) || String(x.id).localeCompare(String(y.id)));
+    await R.devices.sendDeviceData(OVERSEER, [{ variable: "station_tasks", value: tasks.length, time: nowIso,
+      metadata: { t: nowIso, version: HEALTH_VERSION, stations: res.length, list: tasks, text: `${tasks.length} ευρήματα σε ${res.length} μετεωρολογικούς σταθμούς` } }]);
+  } catch (e) { log(`stationHealth: station_tasks σφάλμα εγγραφής ${e && e.message ? e.message : e}`); }
   log(`stationHealth ${HEALTH_VERSION}${SHADOW ? " (σκιώδες)" : ""}: ${res.length}/${list.length} σταθμοί · με ευρήματα ${nBad} · με συντεταγμένες ${res.filter((a) => a.dev.coords).length}`);
   return res;
 }

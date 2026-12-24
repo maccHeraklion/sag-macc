@@ -188,7 +188,35 @@ function buildFieldOf(fields) {
      wrong_field    : ο αισθητήρας ακούγεται από πύλη >15 km από τις συντεταγμένες του αγρού του → λάθος ανάθεση ή θέση
      silent_in_field: όργανα που σιωπούν >48 ω, ΜΙΑ εργασία ανά αγρό· βάνες/ελεγκτές μόνο ως σημείωση
    Δεν διαβάζει τίποτα: δουλεύει με ό,τι έχει ήδη φορτωθεί. Επιστρέφει { tasks, counts }. */
-function computeTechTasks({ live, fieldOf, gw, pos, now }) {
+// T-HEALTH-04 (24/12/2026): οι βλάβες των μετεωρολογικών σταθμών στη λίστα του γραφείου. Η σιωπή ενός σταθμού ΔΕΝ φαίνεται από το
+// last_input: η ωριαία ανάλυση βροχής γράφει αθροίσματα και σε σταθμούς που σιωπούν. Τις βλάβες τις βρίσκει μία φορά την ημέρα το
+// stationHealth από τις ίδιες τις μετρήσεις και τις γράφει στο station_tasks. Παλιότερες από 36 ώρες δεν εμφανίζονται.
+const STATION_TASKS_MAX_H = 36;
+const STATION_TASK_KIND = {   // κωδικός ελέγχου → [σοβαρότητα, τίτλος, ενέργεια]
+  H2: [3, "Μετεωρολογικός σταθμός δεν στέλνει", "Πρώτα η πύλη της περιοχής (ρεύμα, internet), μετά μπαταρίες AA και φωτοβολταϊκό του σταθμού"],
+  H1: [2, "Μετεωρολογικός σταθμός σβήνει τη νύχτα", "Αλλαγή μπαταριών AA και καθαρισμός φωτοβολταϊκού"],
+  H1b: [2, "Κενά στις μετρήσεις μετεωρολογικού σταθμού", "Έλεγχος σήματος και τροφοδοσίας"],
+  H3: [2, "Χαλασμένος αισθητήρας πίεσης σε σταθμό", "Αντικατάσταση ή εγγύηση· ως τότε μη χρησιμοποιείτε την πίεση του σταθμού"],
+  H3s: [1, "Απότομη αλλαγή πίεσης σε σταθμό", "Παρακολούθηση· αν επαναληφθεί, έλεγχος αισθητήρα"],
+  H4: [2, "Αισθητήρας μετεωρολογικού σταθμού σε σφάλμα", "Επανεκκίνηση του σταθμού επιτόπου· αν επιμείνει, εγγύηση"],
+  H10: [2, "Βροχόμετρο που δεν μετρά", "Καθαρισμός και δοκιμή με λίγο νερό"],
+};
+function stationTasks(rec, fieldOf, now) {
+  const md = (rec && rec.metadata) || {};
+  const h = ageHours(md.t || (rec && rec.time), now);
+  if (!Array.isArray(md.list) || !(h <= STATION_TASKS_MAX_H)) return [];
+  const out = [];
+  for (const x of md.list) {
+    if (!x || !x.id) continue;
+    const k = STATION_TASK_KIND[x.id] || [1, "Έλεγχος υπολογισμών μετεωρολογικού σταθμού", "Έλεγχος από το γραφείο"];
+    const names = (fieldOf.get(x.dev) || []).map((f) => f.fieldName);
+    const s = new Date(x.since), since = Number.isFinite(s.getTime()) ? ` (από ${s.getUTCDate()}/${s.getUTCMonth() + 1})` : "";
+    out.push({ sev: k[0], kind: "station_" + x.id, field: names.length ? [...new Set(names)].join(" + ") : "χωρίς αγρό", dev: String(x.n || x.dev),
+      title: k[1], why: String(x.text || "") + since, action: k[2] });
+  }
+  return out;
+}
+function computeTechTasks({ live, fieldOf, gw, pos, now, station }) {
   now = now || Date.now();
   const tasks = [];
   const counts = { site_silence: 0, wrong_field: 0, silent_in_field: 0 };
@@ -198,6 +226,7 @@ function computeTechTasks({ live, fieldOf, gw, pos, now }) {
     const h = ageHours(d.last_input, now);
     for (const f of fs) {
       const arr = byField.get(f.fieldName) || [];
+      if (arr.some((x) => x.id === d.id)) continue;   // T-HEALTH-04: δύο εγγραφές με το ίδιο όνομα αγρού = ΕΝΑ όργανο, όχι «σίγησαν μαζί»
       arr.push({ name: String(d.name || d.id), id: d.id, h, last: d.last_input });
       byField.set(f.fieldName, arr);
     }
@@ -272,6 +301,10 @@ function computeTechTasks({ live, fieldOf, gw, pos, now }) {
       action: "Μπαταρία / κεραία / έλεγχος επιτόπου" });
     counts.silent_in_field++;
   }
+
+  // 4 · ΜΕΤΕΩΡΟΛΟΓΙΚΟΙ ΣΤΑΘΜΟΙ (T-HEALTH-04): έτοιμες εργασίες από το station_tasks.
+  for (const t of station || []) tasks.push(t);
+  counts.station = (station || []).length;
 
   // Αποδιπλασιασμός, σειρά (σοβαρότητα ↓, αγρός α-ω), όριο πλήθους και μεγέθους.
   const seen = new Set();
@@ -1041,7 +1074,10 @@ function tpNetworkRecord(bs, devs, roster, now) {
   //      Δικό της try/catch: αν σκάσει, οι κάρτες πύλης γράφονται κανονικά. Ο πίνακας στόλου (sag-fleet.html) τη δείχνει.
   let techCounts = { site_silence: 0, wrong_field: 0, silent_in_field: 0 }, techN = 0;
   try {
-    const tt = computeTechTasks({ live, fieldOf, gw, pos, now });
+    let station = [];   // T-HEALTH-04: 1 ανάγνωση· αποτυχία = η λίστα βγαίνει όπως πριν
+    try { station = stationTasks((await api(`/device/${OVERSEER}/data?variables[]=station_tasks&qty=1`) || [])[0], fieldOf, now); reads++; }
+    catch (e) { console.log("ΕΡΓΑΣΙΕΣ|station_tasks: σφάλμα " + ((e && e.message) || e)); }
+    const tt = computeTechTasks({ live, fieldOf, gw, pos, now, station });
     techCounts = tt.counts; techN = tt.tasks.length;
     out.push({ variable: "tech_tasks", value: techN,
       metadata: { t: new Date(now).toISOString(), tasks: tt.tasks, text: `${techN} εργασίες τεχνικού` } });
@@ -1082,7 +1118,7 @@ function tpNetworkRecord(bs, devs, roster, now) {
     }
   } catch (e) { console.log("ΠΥΛΕΣ ΟΡΓΑΝΩΝ|σφάλμα εγγραφής " + ((e && e.name) || "άγνωστο")); }
 
-  console.log(`ΕΡΓΑΣΙΕΣ|${techN}|site_silence=${techCounts.site_silence}|wrong_field=${techCounts.wrong_field}|silent=${techCounts.silent_in_field}`);
+  console.log(`ΕΡΓΑΣΙΕΣ|${techN}|site_silence=${techCounts.site_silence}|wrong_field=${techCounts.wrong_field}|silent=${techCounts.silent_in_field}|station=${techCounts.station || 0}`);
   for (const [id, g] of rows.slice(0, 12)) {
     const ageH = g.last ? (now - new Date(g.last).getTime()) / 36e5 : Infinity;
     console.log(`G|${id}|αισθητήρες=${g.n}|${ageTxt(ageH)}`

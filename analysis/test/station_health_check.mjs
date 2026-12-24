@@ -109,8 +109,9 @@ async function check(src) {
   ok(h4 && /πίεση, κατεύθυνση ανέμου, βροχή/.test(h4.text_el), "Σ5 H4 ονομάζει τις τρεις μεταβλητές (" + (h4 && h4.text_el) + ")");
   const h10 = got["ΒΡΟΧΟΜΕΤΡΟ"] && got["ΒΡΟΧΟΜΕΤΡΟ"].metadata.checks.find((c) => c.id === "H10");
   ok(h10 && h10.ev.mm === 15 && h10.ev.km < 2, "Σ6 H10 με γείτονα < 2 km και 15 mm (" + JSON.stringify(h10 && h10.ev) + ")");
-  ok(R.sent.every((x) => x.variable === "station_health" && x.metadata.shadow === true), "Σ7 μόνο station_health, σκιώδες");
-  ok(R.sent.length === 15, "Σ8 μία εγγραφή ανά σταθμό σε λειτουργία (" + R.sent.length + ")");
+  const own = R.sent.filter((x) => x.variable === "station_health"), sum = R.sent.filter((x) => x.variable === "station_tasks");   // T-HEALTH-04
+  ok(own.every((x) => x.metadata.shadow === true) && sum.length === 1 && own.length + 1 === R.sent.length, "Σ7 station_health σκιώδες + ΜΙΑ station_tasks, τίποτε άλλο");
+  ok(own.length === 15, "Σ8 μία εγγραφή ανά σταθμό σε λειτουργία (" + own.length + ")");
   // T-HEALTH-03
   ok(got["ΞΥΠΝΑ_ΑΡΓΑ"] && got["ΞΥΠΝΑ_ΑΡΓΑ"].value === "warning", "Σ12 σταθμός που ξυπνά αργά = προειδοποίηση, όχι βλάβη");
   ok(got["ΣΙΩΠΗ_ΑΠΟΓΕΥΜΑ"] && got["ΣΙΩΠΗ_ΑΠΟΓΕΥΜΑ"].value === "fault" && got["ΣΙΩΠΗ5"] && got["ΣΙΩΠΗ5"].value === "fault", "Σ13 σιωπή που δεν είναι μόνο νύχτα = βλάβη");
