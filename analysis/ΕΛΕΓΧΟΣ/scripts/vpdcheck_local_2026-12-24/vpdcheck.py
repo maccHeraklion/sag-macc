@@ -27,7 +27,7 @@ for path in sys.argv[1:]:
         nz = sorted(x['i'] for x in hot if x['i'] is not None and x['i'] >= 0.05)
         print('  VPD > %.1f: ώρες %d σε %d ημέρες | στρες 0: %d ώρες σε %d ημέρες | υγρό έδαφος (συντελεστής 0): %d | στρες > 0: %d (διάμεσος %s, μέγιστο %s) | χωρίς τιμή στρες %d' % (
             thr, len(hot), len({x['loc'].date() for x in hot}), len(z), len({x['loc'].date() for x in z}), len(wet), len(nz), nz[len(nz) // 2] if nz else '-', nz[-1] if nz else '-', sum(x['i'] is None for x in hot)))
-    for mth in (9, 10, 11, 12):
+    for mth in range(4, 13):
         q = [x for x in ok if x['loc'].month == mth]
         if not q: continue
         day = [x for x in q if 10 <= x['loc'].hour <= 17]

@@ -1,10 +1,10 @@
 // SAG — PROBE ΜΟΝΟ ΑΝΑΓΝΩΣΗΣ · 24/12/2026 · T-VPDCHECK-01 · ανά ώρα: VPD και δείκτης στρες όπως τα έγραψε ο πυρήνας στο field_bundle. Καμία εγγραφή.
-// Scope: {"field":"a67124","start":"2026-09-01"} (6 τελευταία ψηφία εγγραφής αγρού). Πολιτική 6aa2e0cf.
+// Scope: {"field":"a67124","start":"2026-09-01","end":"2026-12-25"} (το end προαιρετικό· 6 τελευταία ψηφία εγγραφής αγρού). Πολιτική 6aa2e0cf.
 // Γραμμή VP|R|ΜΜ-ΗΗ|24 θέσεις ωρών UTC: VPD/στρες/συντελεστής εδάφους/υγρασία ριζοστρώματος/τύπος (πρώτο γράμμα) · «-» = καμία εγγραφή εκείνη την ώρα.
 const zlib = require("zlib");
 const TOKEN = process.env.T_ANALYSIS_TOKEN, API = "https://api.us-e1.tago.io", P = "VP|", T0 = Date.now(), D = 864e5;
 let S = {}; try { const sc = JSON.parse(process.env.T_ANALYSIS_DATA || "null"); S = (Array.isArray(sc) ? sc[0] : sc) || {}; } catch (e) { S = {}; }
-const START = Date.parse(String(S.start || "2026-09-01") + "T00:00:00Z"), BUDGET = 95000;
+const START = Date.parse(String(S.start || "2026-09-01") + "T00:00:00Z"), END = S.end ? Date.parse(String(S.end) + "T00:00:00Z") : Date.now(), BUDGET = 95000;
 let calls = 0, read = 0;
 async function get(p) {
   for (let k = 0; ; k++) {
@@ -34,7 +34,7 @@ async function dayRecords(id, t0) {
   console.log(P + "=== " + S.field + " " + new Date().toISOString());
   const f = (await get("/device?filter[tags][0][key]=isField&filter[tags][0][value]=yes&amount=300")).find((d) => String(d.id).endsWith(String(S.field)));
   if (!f) return console.log(P + "δεν βρέθηκε");
-  const days = []; for (let t = START; t < Date.now(); t += D) days.push(t);
+  const days = []; for (let t = START; t < Math.min(END, Date.now()); t += D) days.push(t);
   const lines = new Array(days.length); let i = 0, stopped = -1, perDay = [], keysShown = false;
   await Promise.all(Array.from({ length: 6 }, async () => {
     while (i < days.length) {
@@ -49,9 +49,11 @@ async function dayRecords(id, t0) {
         slot[new Date(b.time).getUTCHours()] = [n(val(g("vpd")), 2), n(val(g("ipsi")), 2), n(val(g("ipsi_f_M_base")), 2), n(val(g("soil_moisture_rootzone")), 1), String(val(g("ipsi_stress_type")) || "").slice(0, 1)].join("/");
         lo = n(val(g("soil_moisture_lower_limit")), 1); st = n(val(g("irrigation_start_moisture")), 1);
       }
+      if (!recs.length) continue;   // ημέρα χωρίς καμία εγγραφή: δεν τυπώνεται
       lines[k] = new Date(days[k]).toISOString().slice(5, 10) + "|" + slot.join(" ") + "|lo=" + lo + "|st=" + st;
     }
   }));
-  for (let k = 0; k < lines.length; k += 2) if (lines[k]) console.log(P + "R|" + lines[k] + (lines[k + 1] ? " ## " + lines[k + 1] : ""));
+  const L = lines.filter(Boolean);
+  for (let k = 0; k < L.length; k += 2) console.log(P + "R|" + L[k] + (L[k + 1] ? " ## " + L[k + 1] : ""));
   console.log(P + "=== ΤΕΛΟΣ|ημέρες " + lines.filter(Boolean).length + "/" + days.length + (stopped >= 0 ? "|ΣΤΑΜΑΤΗΣΕ στην ημέρα " + stopped : "") + "|εγγραφές " + read + "|μέγιστο ανά ημέρα " + Math.max(0, ...perDay) + "|κλήσεις " + calls + "|ms " + (Date.now() - T0));
 })().catch((e) => console.log(P + "FATAL|" + e.message));
