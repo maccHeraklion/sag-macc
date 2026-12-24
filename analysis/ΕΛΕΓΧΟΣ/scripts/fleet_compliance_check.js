@@ -40,7 +40,7 @@ function out(rule, list, note) {
     const c = await get(`/device?amount=100&page=${page}&fields[]=id&fields[]=name&fields[]=connector&fields[]=last_input&fields[]=tags&fields[]=type&fields[]=chunk_retention&fields[]=chunk_period&fields[]=active`);
     devs.push(...c); if (c.length < 100) break;
   }
-  const isField = (d) => tag(d, "isField") === "yes";
+  const isField = (d) => (d.tags || []).some((t) => t.key === "isField" && t.value === "yes");
   const fields = devs.filter(isField);
   const hotel = (d) => tag(d, "project") === "hotel_volta";
   const kind = (d) => (tag(d, "type") || "").toLowerCase();
