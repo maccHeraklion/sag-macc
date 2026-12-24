@@ -5,7 +5,8 @@ var import_sdk = require("@tago-io/sdk");
 const moment = require('moment-timezone');
 
 // ═══ ΕΚΔΟΣΗ ΠΥΡΗΝΑ — ενημερώνεται ΜΟΝΟ εδώ, σε κάθε νέα έκδοση ═══
-const SAG_KERNEL_VERSION = 'v50.202 · 2026-12-24';   // SC-0049: μόνο διατύπωση στην κάρτα «Αξιοπιστία μετρήσεων»
+const SAG_KERNEL_VERSION = 'v50.203 · 2026-12-24';   // SC-0056 · T-DRYAIR-01: σκιώδης δείκτης «ξηρός αέρας» (μόνο νέα μεταβλητή dryair_shadow)
+// Προηγούμενη: 'v50.202 · 2026-12-24';   // SC-0049: μόνο διατύπωση στην κάρτα «Αξιοπιστία μετρήσεων»
 // Προηγούμενη: 'v50.201 · 2026-12-23';   // T-ZONECARD-01 (σκιώδης «ζώνη του παραγωγού» σε καλυμμένους αγρούς — καμία αλλαγή στην κάρτα)
 // Προηγούμενη: 'v50.200 · 2026-12-23';   // T-MONITOR-01 (σκοπός «μόνο μετρήσεις»: αγρός πελάτη χωρίς καλλιέργεια με ετικέτα field_purpose=monitoring δεν χρεώνεται κενά ρύθμισης στον πίνακα στόλου· κανένας υπολογισμός αγρού δεν αλλάζει) · T-FARMER-REPORT-01 (κουμπιά «Βρήκα προσβολή» και «Πότισα»: καταγράφονται στο ημερολόγιο του αγρού, χωρίς επίδραση στους υπολογισμούς) · T-DORMANT-IRR-01 (φυλλοβόλα σε χειμερινό λήθαργο στο ύπαιθρο: η άρδευση δεν βγάζει δόση ούτε ημερήσια ειδοποίηση και η κάρτα καταπόνησης λέει «Λήθαργος»· ο δείκτης IPSI, το BPI και οι ασθένειες αμετάβλητα) · T-ALERT-EPISODE-01 (ειδοποιήσεις κινδύνου και οργάνου: μία ανά ασθένεια/όργανο ανά επεισόδιο — νέα μόνο αν δεν ήταν παρόν τις τελευταίες 7 ημέρες, όχι σε κάθε αλλαγή του συνόλου) · T-RAIN-STEP-01 (σταθμοί χωρίς μετρητή: το άθροισμα του rain_height = ένταση × 5/60 πολλαπλασιάζεται με βήμα/5 — οι σταθμοί των 10΄ έδιναν τη μισή βροχή στα 24ωρα και ωριαία αθροίσματα· σταθμοί 5΄ αμετάβλητοι) · T-DIAG-CARRY-01 (η ημερήσια διαγνωστική έμενε ωριαία από τις 9/11: η φόρτωση της κατάστασης πετούσε τους δακτυλίους hx/lx και ο κανόνας «λείπει το hx» ξαναδιάβαζε 400 δείγματα + 20 ημέρες «max» κάθε ώρα — ~14.700 εγγραφές/ώρα· τώρα οι δακτύλιοι ταξιδεύουν, ίδια αποτελέσματα) · T-READMETER-01 (μετρητής εγγραφών ανά είδος ανάγνωσης — μόνο καταγραφή, κανένα αποτέλεσμα δεν αλλάζει) · T-WETHALF-01 (υγρή ώρα = τουλάχιστον τα μισά δείγματα της ώρας υγρά, όπως εγκρίθηκε 7/11· αποσύρεται το «οποιοδήποτε δείγμα» του v50.189) · T-LEAF-FALLBACK-01 (όταν σιωπά ο σταθμός αλλά ο αισθητήρας φύλλου είναι φρέσκος: οι ασθένειες υγρού φύλλου μετρούν ώρες με τη θερμοκρασία φύλλου όταν το φύλλο είναι μετρημένα βρεγμένο· στεγνό = διατήρηση, ωίδια σε παύση) · T-CASE-SEED-02 (οι αναδρομικές ειδοποιήσεις της 9/11 ταξιδεύουν μέσα στον πυρήνα με κλειδί το αποτύπωμα της ταυτότητας του αγρού — όχι ταυτότητες στο δημόσιο αποθετήριο, καμία εγγραφή σε συσκευές από έξω· εφάπαξ ανά αγρό με σφραγίδα) · T-LEAF-DISAGREE-01 (σκιασμένος αισθητήρας φύλλου που μένει στεγνός ενώ ο αέρας δείχνει δρόσο ≥ 3 ώρες σε 2 από τις 10 τελευταίες νύχτες δεν ακυρώνει την εκτίμηση· ένδειξη βλάβης) · T-CASE-SEED-01 (εφάπαξ αναδρομικό άνοιγμα ειδοποιήσεων από επανάληψη ιστορικού με τους τρέχοντες κανόνες, μέσα από την ανάγνωση δηλώσεων) · T-NOSILENT-CARD-01 (κάθε ασθένεια της καλλιέργειας έχει πάντα κάρτα· όσες δεν υπολογίζονται λένε γιατί) · T-RH-CEILING-01 (υγρασιόμετρο που σταματά πριν τον κορεσμό: ανίχνευση από τα ημερήσια μέγιστα 21 ημερών, διόρθωση ΜΟΝΟ για τις ασθένειες, ένδειξη βλάβης οργάνου) · T-LEAF-STUCKDRY-01 (αισθητήρας φύλλου που δεν δείχνει ποτέ νερό ≥ 5 ημέρες δεν ακυρώνει την εκτίμηση διαβροχής· ένδειξη βλάβης) · T-DOWNY-REPEAT-01 (περονόσποροι: ανοιχτή ειδοποίηση με ευνοϊκές συνθήκες πάνω από 2 ημέρες και χωρίς προστασία → «Σοβαρός — ψεκάστε προληπτικά») · T-LEAFHOUR-WIRE-01 (το μέγιστο υγρασίας φύλλου της ώρας διαβάζεται πραγματικά για τον αισθητήρα φύλλου) · T-APPROVAL-01 (SIVANTO PRIME από την έγκριση ΥΠΑΑΤ 14670: ουσία flupyradifurone, πίνακας χρήσεων ανά καλλιέργεια, PHI ανά καλλιέργεια από την έγκριση, συνώνυμα δηλώσεων) · T-PHASE1-01 (εποχικά παράθυρα εντόμων και ασθενειών ελιάς, θερινή παύση δάκου, ώρες διαβροχής ανά θερμοκρασία με κλάσεις, ευπάθεια ουδέτερη, προστασία ψεκασμού ως το μεσοδιάστημα, τζιτζικάκια + ανθράκνωση κολοκυνθοειδών + C. coccodes) · T-PHASE0B-01 (ώρα υγρή από ΟΛΑ τα δείγματα του αισθητήρα φύλλου, διαβροχή φύλλων σε θερμοκήπιο, πύλη ξενιστή ανά θέση καλλιέργειας) · T-PHASE0-01 (σφάλματα: ώρα βροχής και όριο RH, κρίση σκιάς στα μεσάνυχτα, αισθητήρας φύλλου εκτός χώρου ή με μηδενικά, ώρες στο κείμενο, διπλή μέτρηση μυκήτων) · T-BOTRYTIS-HOSTS-01 (βοτρύτης: +σταφίδα, αγγούρι, κολοκύθι, μελιτζάνα, πατάτα, λάχανο, ροδακινιά — μόνο ξενιστές) · T-SOILWOUND-01 (μελάνωση και γομμώσεις στο εδαφογενές μοντέλο, έλκος καστανιάς σε μοντέλο πληγών) · T-LITVALUES-01 (τιμές βιβλιογραφίας: αλτερνάρια, ωίδια, φώμοψη, ανθράκνωση + παράθυρα ΠΚΠΦΠ Ηρακλείου) · T-NONFOLIAR-01 (7 ασθένειες ριζών/φλοιού εκτός μηχανής φύλλου) · T-RH-CAP-90-01 (όριο RH ≤ 90 για ασθένειες υγρού φύλλου) · T-LEAFWET-RH-01 (μετρημένο υγρό φύλλο υπερισχύει του ορίου RH· περονόσποροι/βοτρύτης: επιθεώρηση) · T-MILDEW-INSPECT-01 (ωίδιο: επιθεώρηση αντί εντολής ψεκασμού) · T-ECE-NOFALLBACK-01 (χωρίς εφεδρεία ×2,5) · T-COVERED-WX-01 (κείμενα παγετού/καύσωνα σε θερμοκήπιο) · T-WAVE1-01 (κείμενο σόνδας, χρώμα αναστολής βροχής) · T-ZONES-01b (λίστα σονδών ημερήσια) · T-ZONES-01 (ζώνες άρδευσης, φάση 1) · T-DEPTH1-03 (δύο σημεία στο ίδιο βάθος) · T-DEPTH1-02 (θύρα σόνδας με ένα βάθος) · T-DEPTH1-01 (ένα βάθος αισθητήρα με δήλωση) ·   // T-SHADOW-HOUR-01 (σκιώδες, καμία αλλαγή συμβουλής) ·   // T-EC-LABEL-01: «Νερό ρίζας/πόρων» → «EC στη ρίζα» (μόνο κείμενα)
 const zlib = require('zlib');
@@ -19609,6 +19610,135 @@ async function _sagZoneShadow(dev, fieldConfig, fieldName, crops, perCropIndicat
   return true;
 }
 
+// ══ T-DRYAIR-01 (v50.203) · ΣΚΙΩΔΗΣ δείκτης «ξηρός αέρας» σε καλυμμένους αγρούς ══════════════════════
+// ΔΕΝ αγγίζει την κάρτα, το field_bundle, το στρες, την άρδευση ή ειδοποίηση. Γράφει ΜΟΝΟ τη μεταβλητή
+// dryair_shadow στον αγρό, που δεν τη διαβάζει καμία οθόνη ή εξαγωγή. Μία εγγραφή την ημέρα.
+// Χρόνος: η εγγραφή έχει χρονοσήμανση UTC· το πεδίο day είναι ημέρα Ελλάδας και συνοδεύεται από tz (SC-0056, εξαίρεση από το UTC).
+// Πρόταση: analysis/ΕΛΕΓΧΟΣ/ΠΡΟΤΑΣΗ_ΣΚΙΩΔΗΣ_ΔΕΙΚΤΗΣ_ΞΗΡΟΥ_ΑΕΡΑ_2026-12-24.md
+// Πότε τρέχει: στην πρώτη ωριαία εκτέλεση μεταξύ 19:00 και 22:59 ώρα Ελλάδας (η ημέρα 08–18 έχει κλείσει).
+// Τι διαβάζει: 1 εγγραφή dryair_shadow (έγινε ήδη σήμερα;) και, μία φορά την ημέρα, το field_bundle
+//   από χθες 00:00 (περίπου 55 εγγραφές)· στην πρώτη εκτέλεση ή μετά από κενό > 2 ημερών, 10 ημέρες.
+// Ωριαία τιμή = η τελευταία εγγραφή field_bundle της ώρας (παράθυρο 1 ώρα, βήμα 1 ώρα).
+//   dry6 = μέσος όρος των 6 ξηρότερων ωριαίων VPD της ημέρας Ελλάδας μεταξύ 08:00 και 18:59· θέλει >= 8 ώρες.
+//   βαθμίδα: <= 1,6 normal · 1,6–2,2 dry · > 2,2 very_dry (Leonardi 2000, ντομάτα· αλλού παραδοχή).
+//   πότισμα = άνοδος υγρασίας ριζοστρώματος >= 1 μονάδα μεταξύ διαδοχικών εξαώρων UTC (ορισμός T-ZONECARD-01).
+//   υπάρχει καλλιέργεια = >= 2 ημέρες με πότισμα στις τελευταίες 10· αλλιώς no_crop, χωρίς βαθμίδα.
+// Όρια ανά καλλιέργεια: GH_CLIMATE_TARGETS_v7 (SAGDSS_GH, υποψήφια). Τα χρησιμοποιεί ΜΟΝΟ αυτός ο δείκτης.
+const _SAG_DRYAIR = { VAR: 'dryair_shadow', TZ: 'Europe/Athens', H0: 8, H1: 18, MINH: 8, TOP: 6, C1: 1.6, C2: 2.2,
+  RISE: _SAG_ZONE.RISE, SLOT_MS: _SAG_ZONE.SLOT_MS, WIN: 10, MINWET: 2, RUN_H0: 19, RUN_H1: 22, SEED_DAYS: 10 };
+const _SAG_DRYAIR_LIMITS = {
+  tomato:   { ok: 1.5, opt: { transplant: 1.07, vegetative: 1.07, flowering: 1.43, fruiting: 1.43 }, optDefault: 1.43 },
+  cucumber: { ok: 1.5, opt: {}, optDefault: 1.10 },
+};
+let _SAG_DRYAIR_STAGE = {};
+// Εγγραφές field_bundle -> [{t, vpd, ipsi, fm, rz}] κατά χρόνο. Ό,τι δεν διαβάζεται παραλείπεται.
+function _sagDryAirRows(records, cropId) {
+  const out = [];
+  const num = (e) => { const v = (e && typeof e === 'object') ? e.value : e; return (v === null || v === undefined || v === '') ? NaN : Number(v); };
+  for (const r of (records || [])) {
+    const t = Date.parse(r && r.time);
+    if (!Number.isFinite(t)) continue;
+    let payload = null;
+    try {
+      const meta = r.metadata || {};
+      payload = (meta.schema && meta.schema.compression === 'deflate-raw-base64' && meta.data)
+        ? decompressFieldBundle(meta.data) : meta;
+    } catch (_e) { continue; }
+    if (!payload) continue;
+    const list = Array.isArray(payload.crops) ? payload.crops : [];
+    const crop = list.find(c => c && c.id === cropId) || list[0];
+    const ind = Object.assign({}, payload.shared || {}, (crop && crop.indicators) || {});
+    const rzE = ind.soil_moisture_rootzone;
+    const rzStale = !!(rzE && typeof rzE === 'object' && rzE.metadata && rzE.metadata._s === 1);
+    out.push({ t, vpd: num(ind.vpd), ipsi: num(ind.ipsi), fm: num(ind.ipsi_f_M_base), rz: rzStale ? NaN : num(rzE) });
+  }
+  return out.sort((a, b) => a.t - b.t);
+}
+function _sagDryAirClass(d6) {
+  if (!Number.isFinite(d6)) return null;
+  return d6 > _SAG_DRYAIR.C2 ? 'very_dry' : (d6 > _SAG_DRYAIR.C1 ? 'dry' : 'normal');
+}
+// Καθαρή συνάρτηση: τα μεγέθη μίας ημέρας Ελλάδας (dayKey 'YYYY-MM-DD'). lim = {ok, opt} ή null.
+function _sagDryAirDay(rows, dayKey, lim) {
+  const C = _SAG_DRYAIR, byHour = {};
+  for (const x of (rows || [])) {
+    if (!Number.isFinite(x.vpd)) continue;
+    const m = moment(x.t).tz(C.TZ);
+    if (m.format('YYYY-MM-DD') !== dayKey) continue;
+    const h = m.hour();
+    if (h < C.H0 || h > C.H1) continue;
+    if (!byHour[h] || x.t >= byHour[h].t) byHour[h] = x;        // η τελευταία εγγραφή της ώρας
+  }
+  const hrs = Object.values(byHour), v = hrs.map(x => x.vpd).sort((a, b) => b - a);
+  const r2 = (x) => Math.round(x * 100) / 100;
+  const res = { n_hours: hrs.length, dry6: null, vpd_max: v.length ? r2(v[0]) : null,
+    h_above_ok: null, h_above_opt: null, soil_wet_hours: null };
+  if (hrs.length >= C.MINH) res.dry6 = r2(v.slice(0, C.TOP).reduce((a, b) => a + b, 0) / C.TOP);
+  if (lim && Number.isFinite(lim.ok)) {
+    res.h_above_ok = hrs.filter(x => x.vpd > lim.ok).length;
+    res.soil_wet_hours = hrs.filter(x => x.vpd > lim.ok && x.fm === 0).length;
+  }
+  if (lim && Number.isFinite(lim.opt)) res.h_above_opt = hrs.filter(x => x.vpd > lim.opt).length;
+  return res;
+}
+// Καθαρή συνάρτηση: (προηγούμενη κατάσταση, γραμμές) -> νέα κατάσταση {v, s, m, wd[]}. wd = ημέρες Ελλάδας με πότισμα.
+function _sagDryAirWater(prev, rows) {
+  const C = _SAG_DRYAIR;
+  const st = (prev && prev.v === 1) ? { v: 1, s: prev.s, m: prev.m, wd: (prev.wd || []).slice() } : { v: 1, s: null, m: null, wd: [] };
+  for (const x of (rows || [])) {
+    if (!Number.isFinite(x.rz)) continue;
+    const slot = Math.floor(x.t / C.SLOT_MS);
+    if (st.s !== null && slot <= st.s) continue;                // μόνο το πρώτο δείγμα κάθε εξαώρου
+    if (st.s !== null && slot - st.s === 1 && x.rz - st.m >= C.RISE) {
+      const d = moment(x.t).tz(C.TZ).format('YYYY-MM-DD');
+      if (!st.wd.includes(d)) st.wd.push(d);
+    }
+    st.s = slot; st.m = x.rz;
+  }
+  st.wd = st.wd.sort().slice(-C.WIN);
+  return st;
+}
+function _sagDryAirPresent(st, dayKey) {
+  const C = _SAG_DRYAIR, d0 = Date.parse(dayKey + 'T00:00:00Z');
+  const n = ((st && st.wd) || []).filter(d => { const k = (d0 - Date.parse(d + 'T00:00:00Z')) / 864e5; return k >= 0 && k < C.WIN; }).length;
+  return n >= C.MINWET;
+}
+async function _sagDryAirShadow(dev, fieldConfig, fieldName, crops, nowMs) {
+  if (!fieldConfig || !fieldConfig.covered_cultivation) return false;
+  const C = _SAG_DRYAIR, loc = moment(nowMs).tz(C.TZ), hh = loc.hour();
+  if (hh < C.RUN_H0 || hh > C.RUN_H1) return false;
+  const crop = (crops || [])[0];
+  if (!crop) return false;
+  const day = loc.format('YYYY-MM-DD');
+  // Αν η ανάγνωση αποτύχει, πετάει: ΠΟΤΕ δεν ξαναρχίζουμε από κενή κατάσταση πάνω σε υπάρχουσα.
+  const last = ((await dev.getData({ variables: [C.VAR], qty: 1 })) || [])[0];
+  const lm = (last && last.metadata) || null;
+  if (lm && lm.day === day) return false;                       // η σημερινή εγγραφή υπάρχει
+  let prev = lm ? lm.state : null;
+  const gapDays = lm && lm.day ? (Date.parse(day + 'T00:00:00Z') - Date.parse(lm.day + 'T00:00:00Z')) / 864e5 : Infinity;
+  const seeded = !prev || !(gapDays <= 2);
+  if (seeded) prev = null;
+  const startMs = seeded ? nowMs - C.SEED_DAYS * 864e5 : loc.clone().startOf('day').subtract(1, 'day').valueOf();
+  const hist = await dev.getData({ variables: [FIELD_BUNDLE_VAR], qty: seeded ? 500 : 200, start_date: new Date(startMs).toISOString() });
+  const rows = _sagDryAirRows(hist, crop.id);
+  const type = String(crop.cultivation_type || '');
+  const stage = _SAG_DRYAIR_STAGE[crop.id] || null;
+  const L = _SAG_DRYAIR_LIMITS[type] || null;
+  const lim = L ? { ok: L.ok, opt: (stage && L.opt[stage]) || L.optDefault } : null;
+  const dv = _sagDryAirDay(rows, day, lim);
+  const st = _sagDryAirWater(prev, rows);
+  const present = _sagDryAirPresent(st, day);
+  const cls = _sagDryAirClass(dv.dry6);
+  const value = !present ? 'no_crop' : (cls === null ? 'no_data' : (L ? cls : 'no_limit'));
+  await dev.sendData([{ variable: C.VAR, value, metadata: { shadow: true, day, tz: C.TZ, crop: type, stage,
+    dry6: dv.dry6, n_hours: dv.n_hours, vpd_max: dv.vpd_max, h_above_ok: dv.h_above_ok, h_above_opt: dv.h_above_opt,
+    soil_wet_hours: dv.soil_wet_hours, crop_present: present ? 1 : 0, lim_ok: lim ? lim.ok : null, lim_opt: lim ? lim.opt : null,
+    seeded, state: st } }]);
+  console.log('[' + (fieldName || '—') + '] T-DRYAIR-01 (σκιώδες): ' + value + ' · dry6 ' + (dv.dry6 === null ? '—' : dv.dry6)
+    + ' · ώρες ' + dv.n_hours + (seeded ? ' · από ιστορικό' : ''));
+  return true;
+}
+
 async function _sagZonesSend(dev, fieldConfig, fieldName, dailyTich) {
   const sh = _sagZonesShared(fieldConfig, new Date().toISOString());
   if (!sh) return false;
@@ -21285,6 +21415,7 @@ module.exports = new Analysis(async (context) => {
           // ── T-STAGE-CARD-01 · Ο αγρότης βλέπει επιτέλους σε ποια φάση είναι ──
           {
             const _stNow = cropParams.stage;
+            _SAG_DRYAIR_STAGE[crop.id] = _stNow;   // T-DRYAIR-01: μόνο για τον σκιώδη δείκτη
             // ══ T-THERMAL-01 · Η ΚΑΡΤΑ ΛΕΕΙ ΤΗΝ ΑΛΗΘΕΙΑ ═══════════════════
             // ΠΡΙΝ: το κλειδί του stage_gdd_thresholds μεταφραζόταν με το
             // STAGE_EL και εμφανιζόταν σαν ΦΑΙΝΟΛΟΓΙΑ. Μετρημένο στην Κρήτη:
@@ -21914,6 +22045,9 @@ module.exports = new Analysis(async (context) => {
         // T-ZONECARD-01: σκιώδες — ΜΕΤΑ το bundle, δεν αγγίζει την κάρτα, ποτέ δεν ρίχνει τον αγρό.
         if (hourTich) { try { await _sagZoneShadow(dev_to_send_meas, fieldConfig, fieldName, crops, perCropIndicators, Date.now()); }
           catch (_eZc) { console.log('[' + fieldName + '] T-ZONECARD-01: το σκιώδες απέτυχε (' + ((_eZc && _eZc.message) || _eZc) + ')'); } }
+        // T-DRYAIR-01: σκιώδες — ΜΕΤΑ το bundle, δεν αγγίζει την κάρτα, ποτέ δεν ρίχνει τον αγρό.
+        if (hourTich) { try { await _sagDryAirShadow(dev_to_send_meas, fieldConfig, fieldName, crops, Date.now()); }
+          catch (_eDa) { console.log('[' + fieldName + '] T-DRYAIR-01: το σκιώδες απέτυχε (' + ((_eDa && _eDa.message) || _eDa) + ')'); } }
         // T-FLEET-HEALTH-01: το bundle ΓΡΑΦΤΗΚΕ — σημειώνεται στη γραμμή του αγρού (ok/bytes/περικοπή).
         try { _sagFleetMark(fieldName, { ok: 1, bb: _SAG_LAST_BUNDLE ? _SAG_LAST_BUNDLE.b : null,
           bt: _SAG_LAST_BUNDLE ? _SAG_LAST_BUNDLE.t : 0 }); } catch (_eMk) {}
@@ -22325,6 +22459,12 @@ if (process.env.RPERTICH_TEST_MODE === 'true') {
     _sagZoneSample,
     _sagZoneSeed,
     _sagZoneShadow,
+    _sagDryAirRows,
+    _sagDryAirDay,
+    _sagDryAirWater,
+    _sagDryAirPresent,
+    _sagDryAirClass,
+    _sagDryAirShadow,
     compressFieldBundle,
     decompressFieldBundle,
     CROP_PROFILE,

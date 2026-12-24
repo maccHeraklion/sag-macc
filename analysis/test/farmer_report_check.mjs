@@ -56,7 +56,7 @@ function run(core, wid) {
   const f = []; const ok = (c, m) => { if (!c) f.push(m); };
   try {
     const K = load(core, EXTRA_NEW);
-    ok(K.SAG_KERNEL_VERSION === "v50.202 · 2026-12-24", "Ε έκδοση (" + K.SAG_KERNEL_VERSION + ")");
+    ok(K.SAG_KERNEL_VERSION === "v50.203 · 2026-12-24", "Ε έκδοση (" + K.SAG_KERNEL_VERSION + ")");
     const P = (v, pl, tm) => K._sagParseFarmerReport(v, pl, tm === undefined ? T(1) : tm, NOW);
     // ── Α · συνάρτηση
     ok(P("inspection_declaration", { result: "inspected_clean", target_pathogens: [P1] }) === null, "Α1 η καθαρή επιθεώρηση δεν είναι αναφορά");

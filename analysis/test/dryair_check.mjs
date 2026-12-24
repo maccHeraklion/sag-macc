@@ -1,15 +1,15 @@
-// Ελεγκτής T-DRYAIR-01: σκιώδης δείκτης «ξηρός αέρας» σε καλυμμένους αγρούς — ΠΡΟΕΤΟΙΜΑΣΙΑ v50.203 (δεν έχει ανέβει).
-// Χρήση: node analysis/test/dryair_check.mjs <προετοιμασμένος πυρήνας> [<αρχείο VP| με ωριαίες τιμές πυρήνα> …]
-// Ο προετοιμασμένος πυρήνας βγαίνει από: python -X utf8 analysis/ΕΛΕΓΧΟΣ/scripts/patch_v50203_dryair.py analysis/runPerTich.js <έξοδος>
+// Ελεγκτής T-DRYAIR-01 (SC-0056): σκιώδης δείκτης «ξηρός αέρας» σε καλυμμένους αγρούς — πυρήνας v50.203.
+// Χρήση: node analysis/test/dryair_check.mjs [<αρχείο VP| με ωριαίες τιμές πυρήνα> …]   (χωρίς παραμέτρους τρέχει όλα εκτός από το Δ)
+// Προαιρετικά --base=<πυρήνας v50.202> για τον έλεγχο Α (μόνο προσθήκες)· χωρίς αυτό ο Α1/Α2 παραλείπεται.
 // Ελέγχει: (Α) η αλλαγή είναι ΜΟΝΟ προσθήκες πάνω στον πυρήνα του αποθετηρίου, (Κ) τους κανόνες, (Σ) ότι η σκιώδης
 // εκτέλεση γράφει ΜΟΝΟ τη dryair_shadow, μία φορά την ημέρα, (Δ) συμφωνία με ανεξάρτητο υπολογισμό σε πραγματικές ώρες,
 // (Μ) ότι κάθε σκόπιμη βλάβη πιάνεται.
 import fs from "node:fs"; import path from "node:path"; import zlib from "node:zlib"; import { fileURLToPath } from "node:url"; import { createRequire } from "node:module";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const KPATH = path.join(here, "..", "runPerTich.js");
-const PREP = process.argv[2];
-if (!PREP) { console.log("Χρήση: node dryair_check.mjs <προετοιμασμένος πυρήνας> [<αρχείο VP|> …]"); process.exit(2); }
-const BASE = fs.readFileSync(KPATH, "utf8").replace(/\r\n/g, "\n");
+const ARGS = process.argv.slice(2), BARG = ARGS.find(a => a.startsWith("--base="));
+const PREP = KPATH;
+const BASE = BARG ? fs.readFileSync(BARG.slice(7), "utf8").replace(/\r\n/g, "\n") : null;
 const RAW = fs.readFileSync(PREP);
 const CORE0 = RAW.toString("utf8").replace(/\r\n/g, "\n");
 const req = createRequire(KPATH);
@@ -57,7 +57,7 @@ async function run(core, vpFiles) {
   const f = []; const ok = (c, m) => { if (!c) f.push(m); };
   try {
     const K = load(core);
-    ok(/^v50\.203 · /.test(K.SAG_KERNEL_VERSION), "Ε έκδοση (" + K.SAG_KERNEL_VERSION + ")");
+    ok(K.SAG_KERNEL_VERSION === "v50.203 · 2026-12-24", "Ε έκδοση (" + K.SAG_KERNEL_VERSION + ")");
     // ── Κ: βαθμίδες ──
     ok(K._sagDryAirClass(1.6) === "normal" && K._sagDryAirClass(1.61) === "dry", "Κ1 όριο 1,6");
     ok(K._sagDryAirClass(2.2) === "dry" && K._sagDryAirClass(2.21) === "very_dry", "Κ2 όριο 2,2");
@@ -122,7 +122,7 @@ async function run(core, vpFiles) {
     ok(await K._sagDryAirShadow(dv, COV, "Α", TOM, NOW) === true, "Σ1 γράφει");
     ok(dv.log.writes.length === 1 && dv.log.writes[0].variable === "dryair_shadow", "Σ2 γράφει ΜΟΝΟ dryair_shadow (" + dv.log.writes.map(x => x.variable) + ")");
     let m = dv.log.writes[0] && dv.log.writes[0].metadata || {};
-    ok(dv.log.writes[0].value === "very_dry" && m.dry6 === 2.5 && m.n_hours === 11 && m.crop_present === 1 && m.shadow === true && m.day === "2026-07-10", "Σ3 τιμές (" + dv.log.writes[0].value + " " + JSON.stringify({ ...m, state: 0 }) + ")");
+    ok(dv.log.writes[0].value === "very_dry" && m.dry6 === 2.5 && m.n_hours === 11 && m.crop_present === 1 && m.shadow === true && m.day === "2026-07-10" && m.tz === "Europe/Athens", "Σ3 τιμές (" + dv.log.writes[0].value + " " + JSON.stringify({ ...m, state: 0 }) + ")");
     ok(m.lim_ok === 1.5 && m.lim_opt === 1.43 && m.h_above_ok === 11 && m.soil_wet_hours === 11 && m.seeded === true && m.stage === "flowering", "Σ4 όρια ντομάτας στην άνθηση");
     ok(dv.log.reads.length === 2 && dv.log.reads[0].qty === 1 && dv.log.reads[0].variables[0] === "dryair_shadow" && dv.log.reads[1].variables[0] === "field_bundle", "Σ5 δύο αναγνώσεις");
     ok(JSON.stringify(dv.log.writes[0]).length < 2000, "Σ5β μικρή εγγραφή (" + JSON.stringify(dv.log.writes[0]).length + ")");
@@ -218,7 +218,7 @@ async function run(core, vpFiles) {
 
 // ── Α: η αλλαγή είναι μόνο προσθήκες ──
 const fa = [];
-{
+if (BASE) {
   const A = BASE.split("\n"), B = CORE0.split("\n"); let j = 0, changed = [];
   for (let i = 0; i < A.length; i++) {
     let k = j; while (k < B.length && B[k] !== A[i]) k++;
@@ -227,6 +227,9 @@ const fa = [];
   if (!(changed.length === 1 && changed[0].startsWith("const SAG_KERNEL_VERSION = 'v50.202"))) fa.push("Α1 αλλαγμένες γραμμές του πυρήνα: " + changed.length + " (επιτρέπεται μόνο η γραμμή έκδοσης)");
   const added = B.length - A.length;
   if (!(added > 100 && added < 160)) fa.push("Α2 πρόσθετες γραμμές " + added);
+  console.log("  Α: " + added + " πρόσθετες γραμμές, " + changed.length + " αλλαγμένη");
+}
+{
   if (RAW.includes(Buffer.from([0xEF, 0xBB, 0xBF])) || RAW.includes(0)) fa.push("Α3 BOM/NUL");
   const s = RAW.toString("utf8"); if (s.split("\r\n").length !== s.split("\n").length || s.replace(/\r\n/g, "").includes("\r")) fa.push("Α4 όχι καθαρό CRLF");
   const blk = CORE0.slice(CORE0.indexOf("// ══ T-DRYAIR-01"), CORE0.indexOf("async function _sagZonesSend("));
@@ -236,7 +239,7 @@ const fa = [];
   if ((CORE0.match(/_SAG_DRYAIR_STAGE\[/g) || []).length !== 2) fa.push("Α7 το στάδιο γράφεται σε ένα σημείο και διαβάζεται σε ένα");
   if (!/catch \(_eDa\)/.test(CORE0) || !/if \(hourTich\) \{ try \{ await _sagDryAirShadow\(/.test(CORE0)) fa.push("Α8 η κλήση πρέπει να είναι ωριαία και μέσα σε try/catch");
 }
-const vps = process.argv.slice(3);
+const vps = ARGS.filter(a => !a.startsWith("--"));
 const base = fa.concat(await run(CORE0, vps));
 console.log(base.length ? "ΑΠΟΤΥΧΙΕΣ:\n  " + base.join("\n  ") : "ΒΑΣΗ: όλα πράσινα");
 // ── Μ: μεταλλάξεις — κάθε βλάβη πρέπει να πιάνεται ──
@@ -247,7 +250,8 @@ const MUT = [
   ["m4 ελάχιστες ώρες 8→6", "MINH: 8,", "MINH: 6,"],
   ["m5 αρχή ημέρας 8→7", "H0: 8,", "H0: 7,"],
   ["m6 τέλος ημέρας 18→19", "H1: 18,", "H1: 19,"],
-  ["m7 πότισμα 1,0→0,5", "\n  RISE: 1.0, SLOT_MS: 216e5, WIN", "\n  RISE: 0.5, SLOT_MS: 216e5, WIN"],
+  ["m7 πότισμα 1,0→0,5", "\n  RISE: _SAG_ZONE.RISE, SLOT_MS: _SAG_ZONE.SLOT_MS, WIN", "\n  RISE: 0.5, SLOT_MS: _SAG_ZONE.SLOT_MS, WIN"],
+  ["m7β εξάωρο→τρίωρο", "RISE: _SAG_ZONE.RISE, SLOT_MS: _SAG_ZONE.SLOT_MS, WIN", "RISE: _SAG_ZONE.RISE, SLOT_MS: 108e5, WIN"],
   ["m8 παράθυρο 10→14", "WIN: 10,", "WIN: 14,"],
   ["m9 ελάχιστα ποτίσματα 2→1", "MINWET: 2,", "MINWET: 1,"],
   ["m10 ωράριο 19→18", "RUN_H0: 19,", "RUN_H0: 18,"],
@@ -267,6 +271,7 @@ const MUT = [
   ["m24 γράφει και στο bundle", "await dev.sendData([{ variable: C.VAR, value,", "await dev.sendData([{ variable: FIELD_BUNDLE_VAR, value: 0 }]);\n  await dev.sendData([{ variable: C.VAR, value,"],
   ["m25 κατάσταση χωρίς όριο ημερών", "st.wd = st.wd.sort().slice(-C.WIN);", "st.wd = st.wd.sort();"],
   ["m26 μέσος αντί για 6 ξηρότερες", "v.slice(0, C.TOP).reduce((a, b) => a + b, 0) / C.TOP", "v.reduce((a, b) => a + b, 0) / v.length"],
+  ["m28 ημέρα χωρίς ζώνη", "day, tz: C.TZ, crop", "day, crop"],
   ["m27 διαβάζει από σήμερα", ".startOf('day').subtract(1, 'day')", ".startOf('day')"],
 ];
 let alive = 0;

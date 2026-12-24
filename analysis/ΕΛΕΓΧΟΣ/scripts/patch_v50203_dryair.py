@@ -1,4 +1,4 @@
-# T-DRYAIR-01 · ΠΡΟΕΤΟΙΜΑΣΙΑ (όχι ανέβασμα): προσθέτει στον πυρήνα τον ΣΚΙΩΔΗ δείκτη «ξηρός αέρας» → v50.203.
+# T-DRYAIR-01 · προσθέτει στον πυρήνα τον ΣΚΙΩΔΗ δείκτη «ξηρός αέρας» → v50.203.
 # Χρήση: python -X utf8 patch_v50203_dryair.py <runPerTich.js εισόδου> <αρχείο εξόδου>
 # Δεν γράφει ποτέ πάνω στην είσοδο. Κάθε σημείο αλλαγής πρέπει να βρεθεί ΑΚΡΙΒΩΣ μία φορά, αλλιώς σταματά.
 # Ο πυρήνας είναι καθαρό CRLF χωρίς BOM· η έξοδος το ίδιο.
@@ -20,7 +20,8 @@ assert 'dryair' not in s.lower(), 'ο πυρήνας έχει ήδη κώδικ�
 
 # 1. Έκδοση
 sub("const SAG_KERNEL_VERSION = 'v50.202 · 2026-12-24';   // SC-0049: μόνο διατύπωση στην κάρτα «Αξιοπιστία μετρήσεων»",
-    "const SAG_KERNEL_VERSION = 'v50.203 · ΠΡΟΕΤΟΙΜΑΣΙΑ';   // T-DRYAIR-01: σκιώδης δείκτης «ξηρός αέρας» (μόνο νέα μεταβλητή dryair_shadow)")
+    "const SAG_KERNEL_VERSION = 'v50.203 · 2026-12-24';   // SC-0056 · T-DRYAIR-01: σκιώδης δείκτης «ξηρός αέρας» (μόνο νέα μεταβλητή dryair_shadow)\n"
+    "// Προηγούμενη: 'v50.202 · 2026-12-24';   // SC-0049: μόνο διατύπωση στην κάρτα «Αξιοπιστία μετρήσεων»")
 
 # 2. Το στάδιο της καλλιέργειας κρατιέται για τον σκιώδη δείκτη (καμία άλλη χρήση)
 sub("            const _stNow = cropParams.stage;\n",
@@ -31,6 +32,7 @@ sub("            const _stNow = cropParams.stage;\n",
 BLOCK = r'''// ══ T-DRYAIR-01 (v50.203) · ΣΚΙΩΔΗΣ δείκτης «ξηρός αέρας» σε καλυμμένους αγρούς ══════════════════════
 // ΔΕΝ αγγίζει την κάρτα, το field_bundle, το στρες, την άρδευση ή ειδοποίηση. Γράφει ΜΟΝΟ τη μεταβλητή
 // dryair_shadow στον αγρό, που δεν τη διαβάζει καμία οθόνη ή εξαγωγή. Μία εγγραφή την ημέρα.
+// Χρόνος: η εγγραφή έχει χρονοσήμανση UTC· το πεδίο day είναι ημέρα Ελλάδας και συνοδεύεται από tz (SC-0056, εξαίρεση από το UTC).
 // Πρόταση: analysis/ΕΛΕΓΧΟΣ/ΠΡΟΤΑΣΗ_ΣΚΙΩΔΗΣ_ΔΕΙΚΤΗΣ_ΞΗΡΟΥ_ΑΕΡΑ_2026-12-24.md
 // Πότε τρέχει: στην πρώτη ωριαία εκτέλεση μεταξύ 19:00 και 22:59 ώρα Ελλάδας (η ημέρα 08–18 έχει κλείσει).
 // Τι διαβάζει: 1 εγγραφή dryair_shadow (έγινε ήδη σήμερα;) και, μία φορά την ημέρα, το field_bundle
@@ -42,7 +44,7 @@ BLOCK = r'''// ══ T-DRYAIR-01 (v50.203) · ΣΚΙΩΔΗΣ δείκτης «�
 //   υπάρχει καλλιέργεια = >= 2 ημέρες με πότισμα στις τελευταίες 10· αλλιώς no_crop, χωρίς βαθμίδα.
 // Όρια ανά καλλιέργεια: GH_CLIMATE_TARGETS_v7 (SAGDSS_GH, υποψήφια). Τα χρησιμοποιεί ΜΟΝΟ αυτός ο δείκτης.
 const _SAG_DRYAIR = { VAR: 'dryair_shadow', TZ: 'Europe/Athens', H0: 8, H1: 18, MINH: 8, TOP: 6, C1: 1.6, C2: 2.2,
-  RISE: 1.0, SLOT_MS: 216e5, WIN: 10, MINWET: 2, RUN_H0: 19, RUN_H1: 22, SEED_DAYS: 10 };
+  RISE: _SAG_ZONE.RISE, SLOT_MS: _SAG_ZONE.SLOT_MS, WIN: 10, MINWET: 2, RUN_H0: 19, RUN_H1: 22, SEED_DAYS: 10 };
 const _SAG_DRYAIR_LIMITS = {
   tomato:   { ok: 1.5, opt: { transplant: 1.07, vegetative: 1.07, flowering: 1.43, fruiting: 1.43 }, optDefault: 1.43 },
   cucumber: { ok: 1.5, opt: {}, optDefault: 1.10 },
@@ -147,7 +149,7 @@ async function _sagDryAirShadow(dev, fieldConfig, fieldName, crops, nowMs) {
   const present = _sagDryAirPresent(st, day);
   const cls = _sagDryAirClass(dv.dry6);
   const value = !present ? 'no_crop' : (cls === null ? 'no_data' : (L ? cls : 'no_limit'));
-  await dev.sendData([{ variable: C.VAR, value, metadata: { shadow: true, day, crop: type, stage,
+  await dev.sendData([{ variable: C.VAR, value, metadata: { shadow: true, day, tz: C.TZ, crop: type, stage,
     dry6: dv.dry6, n_hours: dv.n_hours, vpd_max: dv.vpd_max, h_above_ok: dv.h_above_ok, h_above_opt: dv.h_above_opt,
     soil_wet_hours: dv.soil_wet_hours, crop_present: present ? 1 : 0, lim_ok: lim ? lim.ok : null, lim_opt: lim ? lim.opt : null,
     seeded, state: st } }]);
