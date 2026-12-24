@@ -50,7 +50,7 @@ async function run(core) {
   const f = []; const ok = (c, m) => { if (!c) f.push(m); };
   try {
     const K = load(core);
-    ok(K.SAG_KERNEL_VERSION === "v50.201 · 2026-12-23", "Ε έκδοση");
+    ok(K.SAG_KERNEL_VERSION === "v50.202 · 2026-12-24", "Ε έκδοση");
     // ── Κ: ο κανόνας ──
     const a = feed(K, REP(7, () => wetDay(30)).concat([dryDay(30)]));
     ok(a.st.z === null && !a.last.active, "Κ1 με 7 ημέρες ποτίσματος δεν ενεργοποιείται");

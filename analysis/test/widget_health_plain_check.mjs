@@ -44,7 +44,7 @@ const RIG = () => ({
   device_battery: v("Μπαταρίες εντάξει", "green", "x"),
   measurement_age: v("Σταθμός 12΄ · Έδαφος 30΄", "green"),
   avg_window_status: v("Πλήρη 24ωρα · 9 μεγέθη", "green"),
-  sensor_quality: v("Μετρήσεις: όλες έγκυρες", "green", null, { _trunc: 1 }),
+  sensor_quality: v("Καμία μέτρηση δεν απορρίφθηκε", "green", null, { _trunc: 1 }),
   soil_moisture_limits_status: v("Εντάξει", "grey"),
   measurement_sources: v("Ένα όργανο ανά μέγεθος", "grey", "0:a"),
   irrigation_area_basis: v("20 στρ. καλλιέργειας", "grey", "Η συνιστώμενη ποσότητα άρδευσης αφορά μόνο τα δηλωμένα 20.000 m² αυτής της καλλιέργειας (σύνολο αγρού: 22.000 m²)."),

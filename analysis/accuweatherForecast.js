@@ -1,4 +1,4 @@
-// SAG — Πρόγνωση 5 ημερών για τις συσκευές πόλεων (device_type=accuweather) · v2 · 28/11/2026 · T-OM-CITY-01 · SC-0018
+// SAG — Πρόγνωση 5 ημερών για τις συσκευές πόλεων (device_type=city_forecast) · v3 · 24/12/2026 · T-OM-CITY-01 · SC-0018, SC-0050
 // Απόφαση Μιχάλη 28/11: «αντικατέστησε τα δεδομένα με Openmeteo». Η πηγή AccuWeather (κλειδί ACCUWEATHER_API_KEY)
 // ΚΑΤΑΡΓΕΙΤΑΙ· τα δεδομένα έρχονται από το Open-Meteo (ίδια πηγή με την ανάλυση `forecast` των αγρών).
 // ΙΔΙΑ ονόματα μεταβλητών, ίδιες μονάδες, ίδιος τύπος τιμών με την AccuWeather ώστε τα ταμπλό να δουλεύουν χωρίς αλλαγή:
@@ -14,7 +14,7 @@
 const { Device, Analysis, Utils, Account } = require("@tago-io/sdk");
 const axios = require("axios");
 
-const VERSION = "om-city-v2 · 2026-11-28";
+const VERSION = "om-city-v3 · 2026-12-24";
 const OPEN_METEO_URL = "https://api.open-meteo.com/v1/forecast";
 const TZ = "Europe/Athens";
 const DAYS = 5;
@@ -94,7 +94,7 @@ function buildDays(om, nowMs) {
 function buildRecords(om, cityId, nowMs) {
   const C = om.current || {};
   const curMs = (C.time || Math.floor(nowMs / 1000)) * 1000;
-  const meta = (extra) => Object.assign({ city: cityId, source: "open-meteo", tz: TZ, version: VERSION }, extra);
+  const meta = (extra) => Object.assign(cityId ? { city: cityId } : {}, { source: "open-meteo", tz: TZ, version: VERSION }, extra);
   const curMeta = meta({ observed_utc: new Date(curMs).toISOString(), kind: "current_model" });
   const rec = [
     { variable: "temperature", value: r1(C.temperature_2m), unit: "°C", metadata: curMeta },
@@ -134,7 +134,7 @@ async function myAnalysis(context) {
   const tokenEnv = (context.environment || []).find((e) => e.key === "ACCOUNT_TOKEN");
   if (!tokenEnv) return context.log("Λείπει το ACCOUNT_TOKEN.");
   const account = new Account({ token: tokenEnv.value });
-  const devices = await account.devices.list({ page: 1, amount: 100, fields: ["id", "name", "tags"], filter: { tags: [{ key: "device_type", value: "accuweather" }] } });
+  const devices = await account.devices.list({ page: 1, amount: 100, fields: ["id", "name", "tags"], filter: { tags: [{ key: "device_type", value: "city_forecast" }] } });
   context.log(`Πρόγνωση ${VERSION} · Open-Meteo · ${devices.length} τοποθεσίες`);
   const nowMs = Date.now();
   for (const dev of devices) {
