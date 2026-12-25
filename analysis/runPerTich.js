@@ -5,7 +5,8 @@ var import_sdk = require("@tago-io/sdk");
 const moment = require('moment-timezone');
 
 // ═══ ΕΚΔΟΣΗ ΠΥΡΗΝΑ — ενημερώνεται ΜΟΝΟ εδώ, σε κάθε νέα έκδοση ═══
-const SAG_KERNEL_VERSION = 'v50.203 · 2026-12-24';   // SC-0056 · T-DRYAIR-01: σκιώδης δείκτης «ξηρός αέρας» (μόνο νέα μεταβλητή dryair_shadow)
+const SAG_KERNEL_VERSION = 'v50.204 · 2026-12-25';   // T-LEAFBAND-01: σκιώδης δείκτης ζώνης 10–15 % και βραδινής διαβροχής (μόνο νέος εσωτερικός δείκτης leaf_band_shadow, μόνο σε καλυμμένους)
+// Προηγούμενη: 'v50.203 · 2026-12-24';   // SC-0056 · T-DRYAIR-01: σκιώδης δείκτης «ξηρός αέρας» (μόνο νέα μεταβλητή dryair_shadow)
 // Προηγούμενη: 'v50.202 · 2026-12-24';   // SC-0049: μόνο διατύπωση στην κάρτα «Αξιοπιστία μετρήσεων»
 // Προηγούμενη: 'v50.201 · 2026-12-23';   // T-ZONECARD-01 (σκιώδης «ζώνη του παραγωγού» σε καλυμμένους αγρούς — καμία αλλαγή στην κάρτα)
 // Προηγούμενη: 'v50.200 · 2026-12-23';   // T-MONITOR-01 (σκοπός «μόνο μετρήσεις»: αγρός πελάτη χωρίς καλλιέργεια με ετικέτα field_purpose=monitoring δεν χρεώνεται κενά ρύθμισης στον πίνακα στόλου· κανένας υπολογισμός αγρού δεν αλλάζει) · T-FARMER-REPORT-01 (κουμπιά «Βρήκα προσβολή» και «Πότισα»: καταγράφονται στο ημερολόγιο του αγρού, χωρίς επίδραση στους υπολογισμούς) · T-DORMANT-IRR-01 (φυλλοβόλα σε χειμερινό λήθαργο στο ύπαιθρο: η άρδευση δεν βγάζει δόση ούτε ημερήσια ειδοποίηση και η κάρτα καταπόνησης λέει «Λήθαργος»· ο δείκτης IPSI, το BPI και οι ασθένειες αμετάβλητα) · T-ALERT-EPISODE-01 (ειδοποιήσεις κινδύνου και οργάνου: μία ανά ασθένεια/όργανο ανά επεισόδιο — νέα μόνο αν δεν ήταν παρόν τις τελευταίες 7 ημέρες, όχι σε κάθε αλλαγή του συνόλου) · T-RAIN-STEP-01 (σταθμοί χωρίς μετρητή: το άθροισμα του rain_height = ένταση × 5/60 πολλαπλασιάζεται με βήμα/5 — οι σταθμοί των 10΄ έδιναν τη μισή βροχή στα 24ωρα και ωριαία αθροίσματα· σταθμοί 5΄ αμετάβλητοι) · T-DIAG-CARRY-01 (η ημερήσια διαγνωστική έμενε ωριαία από τις 9/11: η φόρτωση της κατάστασης πετούσε τους δακτυλίους hx/lx και ο κανόνας «λείπει το hx» ξαναδιάβαζε 400 δείγματα + 20 ημέρες «max» κάθε ώρα — ~14.700 εγγραφές/ώρα· τώρα οι δακτύλιοι ταξιδεύουν, ίδια αποτελέσματα) · T-READMETER-01 (μετρητής εγγραφών ανά είδος ανάγνωσης — μόνο καταγραφή, κανένα αποτέλεσμα δεν αλλάζει) · T-WETHALF-01 (υγρή ώρα = τουλάχιστον τα μισά δείγματα της ώρας υγρά, όπως εγκρίθηκε 7/11· αποσύρεται το «οποιοδήποτε δείγμα» του v50.189) · T-LEAF-FALLBACK-01 (όταν σιωπά ο σταθμός αλλά ο αισθητήρας φύλλου είναι φρέσκος: οι ασθένειες υγρού φύλλου μετρούν ώρες με τη θερμοκρασία φύλλου όταν το φύλλο είναι μετρημένα βρεγμένο· στεγνό = διατήρηση, ωίδια σε παύση) · T-CASE-SEED-02 (οι αναδρομικές ειδοποιήσεις της 9/11 ταξιδεύουν μέσα στον πυρήνα με κλειδί το αποτύπωμα της ταυτότητας του αγρού — όχι ταυτότητες στο δημόσιο αποθετήριο, καμία εγγραφή σε συσκευές από έξω· εφάπαξ ανά αγρό με σφραγίδα) · T-LEAF-DISAGREE-01 (σκιασμένος αισθητήρας φύλλου που μένει στεγνός ενώ ο αέρας δείχνει δρόσο ≥ 3 ώρες σε 2 από τις 10 τελευταίες νύχτες δεν ακυρώνει την εκτίμηση· ένδειξη βλάβης) · T-CASE-SEED-01 (εφάπαξ αναδρομικό άνοιγμα ειδοποιήσεων από επανάληψη ιστορικού με τους τρέχοντες κανόνες, μέσα από την ανάγνωση δηλώσεων) · T-NOSILENT-CARD-01 (κάθε ασθένεια της καλλιέργειας έχει πάντα κάρτα· όσες δεν υπολογίζονται λένε γιατί) · T-RH-CEILING-01 (υγρασιόμετρο που σταματά πριν τον κορεσμό: ανίχνευση από τα ημερήσια μέγιστα 21 ημερών, διόρθωση ΜΟΝΟ για τις ασθένειες, ένδειξη βλάβης οργάνου) · T-LEAF-STUCKDRY-01 (αισθητήρας φύλλου που δεν δείχνει ποτέ νερό ≥ 5 ημέρες δεν ακυρώνει την εκτίμηση διαβροχής· ένδειξη βλάβης) · T-DOWNY-REPEAT-01 (περονόσποροι: ανοιχτή ειδοποίηση με ευνοϊκές συνθήκες πάνω από 2 ημέρες και χωρίς προστασία → «Σοβαρός — ψεκάστε προληπτικά») · T-LEAFHOUR-WIRE-01 (το μέγιστο υγρασίας φύλλου της ώρας διαβάζεται πραγματικά για τον αισθητήρα φύλλου) · T-APPROVAL-01 (SIVANTO PRIME από την έγκριση ΥΠΑΑΤ 14670: ουσία flupyradifurone, πίνακας χρήσεων ανά καλλιέργεια, PHI ανά καλλιέργεια από την έγκριση, συνώνυμα δηλώσεων) · T-PHASE1-01 (εποχικά παράθυρα εντόμων και ασθενειών ελιάς, θερινή παύση δάκου, ώρες διαβροχής ανά θερμοκρασία με κλάσεις, ευπάθεια ουδέτερη, προστασία ψεκασμού ως το μεσοδιάστημα, τζιτζικάκια + ανθράκνωση κολοκυνθοειδών + C. coccodes) · T-PHASE0B-01 (ώρα υγρή από ΟΛΑ τα δείγματα του αισθητήρα φύλλου, διαβροχή φύλλων σε θερμοκήπιο, πύλη ξενιστή ανά θέση καλλιέργειας) · T-PHASE0-01 (σφάλματα: ώρα βροχής και όριο RH, κρίση σκιάς στα μεσάνυχτα, αισθητήρας φύλλου εκτός χώρου ή με μηδενικά, ώρες στο κείμενο, διπλή μέτρηση μυκήτων) · T-BOTRYTIS-HOSTS-01 (βοτρύτης: +σταφίδα, αγγούρι, κολοκύθι, μελιτζάνα, πατάτα, λάχανο, ροδακινιά — μόνο ξενιστές) · T-SOILWOUND-01 (μελάνωση και γομμώσεις στο εδαφογενές μοντέλο, έλκος καστανιάς σε μοντέλο πληγών) · T-LITVALUES-01 (τιμές βιβλιογραφίας: αλτερνάρια, ωίδια, φώμοψη, ανθράκνωση + παράθυρα ΠΚΠΦΠ Ηρακλείου) · T-NONFOLIAR-01 (7 ασθένειες ριζών/φλοιού εκτός μηχανής φύλλου) · T-RH-CAP-90-01 (όριο RH ≤ 90 για ασθένειες υγρού φύλλου) · T-LEAFWET-RH-01 (μετρημένο υγρό φύλλο υπερισχύει του ορίου RH· περονόσποροι/βοτρύτης: επιθεώρηση) · T-MILDEW-INSPECT-01 (ωίδιο: επιθεώρηση αντί εντολής ψεκασμού) · T-ECE-NOFALLBACK-01 (χωρίς εφεδρεία ×2,5) · T-COVERED-WX-01 (κείμενα παγετού/καύσωνα σε θερμοκήπιο) · T-WAVE1-01 (κείμενο σόνδας, χρώμα αναστολής βροχής) · T-ZONES-01b (λίστα σονδών ημερήσια) · T-ZONES-01 (ζώνες άρδευσης, φάση 1) · T-DEPTH1-03 (δύο σημεία στο ίδιο βάθος) · T-DEPTH1-02 (θύρα σόνδας με ένα βάθος) · T-DEPTH1-01 (ένα βάθος αισθητήρα με δήλωση) ·   // T-SHADOW-HOUR-01 (σκιώδες, καμία αλλαγή συμβουλής) ·   // T-EC-LABEL-01: «Νερό ρίζας/πόρων» → «EC στη ρίζα» (μόνο κείμενα)
@@ -8622,6 +8623,63 @@ if (netVolumeLiters > 0) {
 // στεγνώνει πριν από το φύλλο, οπότε το «στεγνό» του είναι αναξιόπιστο.
 const _SAG_LWS_WET        = 15;   // % κάλυψης — ΠΑΡΑΜΕΝΕΙ 15 μέχρι να μιλήσουν τα δεδομένα
 const _SAG_LWS_HIGH       = 50;   // συμφωνία με τη γραμμή v4.1 (bySensor > 50)
+
+// ══ T-LEAFBAND-01 (v50.204) · ΣΚΙΩΔΗΣ δείκτης: ζώνη 10–15 % του αισθητήρα φύλλου και βραδινή διαβροχή ════════════
+// ΜΟΝΟ σε καλυμμένη καλλιέργεια. ΔΕΝ αλλάζει το όριο υγρού φύλλου (_SAG_LWS_WET μένει 15), τους μετρητές ωρών μόλυνσης,
+// το FIR, τα μηνύματα ή την κάρτα. Γράφει ΕΝΑΝ εσωτερικό δείκτη, leaf_band_shadow, που δεν τον διαβάζει καμία οθόνη.
+// (α) Σκιώδης μετρητής ανά ασθένεια που θέλει υγρό φύλλο: ίδιος με τον κανονικό, εκτός από τις ώρες όπου ο πυρήνας
+//     έκρινε το φύλλο στεγνό ενώ ο αισθητήρας έδειχνε πάνω από 10 και έως 15 %· τότε προσθέτει (κάλυψη − 10)/5 της ώρας
+//     αντί να μηδενίσει, αν θερμοκρασία και εποχή ευνοούν. Δοκιμή εκτός συστήματος 25/12: replay_band.mjs, παραλλαγή Α.
+// (β) Βραδινή διαβροχή: άνοδος κάλυψης ≥ 10 μονάδων από την προηγούμενη ώρα, από τις 17:00 ώρα αγρού και μετά, χωρίς
+//     βροχή, με τον αισθητήρα > 2 °C πάνω από το σημείο δρόσου· σημαία όταν το φύλλο μένει υγρό συνεχώς ως τις 02:00–11:59.
+// (γ) Σκιώδης δακτύλιος διαφωνίας αισθητήρα–αέρα (dr, da): ίδιος με τον leaf_disagree_ring του T-LEAF-DISAGREE-01, με μία διαφορά —
+//     ώρα όπου ο αισθητήρας έδειχνε πάνω από 10 % ΔΕΝ μετρά ως «στεγνός αισθητήρας». Ο κανονικός δακτύλιος και η σημαία
+//     leaf_sensor_disagrees μένουν αμετάβλητα· το da λέει μόνο τι ΘΑ έκρινε ο κανόνας (2 νύχτες στις 10) με αυτή τη διαφορά.
+// Χρόνος: στιγμές σε UTC (ms)· η «νύχτα» n είναι ημέρα στη ζώνη του αγρού και συνοδεύεται από tz.
+// Τα 10 % και τα όρια της βραδινής διαβροχής τα χρησιμοποιεί ΜΟΝΟ αυτός ο δείκτης.
+const _SAG_LB = { VAR: 'leaf_band_shadow', LO: 10, EW_RISE: 10, EW_H0: 17, EW_END0: 2, EW_END1: 11, EW_DT: 2, EW_MAX_H: 18 };
+function _sagLeafBandParse(raw) {
+  try { const o = (typeof raw === 'string') ? JSON.parse(raw) : raw; return (o && o.v === 1 && typeof o === 'object') ? o : null; }
+  catch (_e) { return null; }
+}
+// Κλάσμα ώρας για κάλυψη στη ζώνη· null εκτός ζώνης ή όταν ο πυρήνας έκρινε ήδη το φύλλο υγρό.
+function _sagLeafBandFrac(lm, wet) {
+  const x = (lm === null || lm === undefined || lm === '') ? NaN : Number(lm);
+  if (wet || !Number.isFinite(x) || !(x > _SAG_LB.LO) || !(x <= _SAG_LWS_WET)) return null;
+  return (x - _SAG_LB.LO) / (_SAG_LWS_WET - _SAG_LB.LO);
+}
+// Επόμενη τιμή σκιώδους μετρητή. Ίδια σειρά αποφάσεων με τον κανονικό μετρητή· διαφέρει μόνο στον κλάδο frac.
+function _sagLeafBandNext(base, o) {
+  const b = Number.isFinite(Number(base)) ? Number(base) : 0, r2 = (x) => parseFloat(x.toFixed(2));
+  if (o.lfHere) return o.lfOk ? r2(b + o.tick) : 0;
+  if (o.frozen) return b;
+  if (o.rainInhibit) return 0;
+  if (o.frac !== null && o.frac !== undefined) return o.bandOk ? r2(b + o.tick * o.frac) : 0;
+  return o.conditionsOk ? r2(b + o.tick) : 0;
+}
+// Σκιώδης δακτύλιος διαφωνίας: disHour = η ώρα μέτρησε ως διαφωνία στον κανονικό κανόνα· lm = η ένδειξη που έκρινε εκείνος.
+function _sagLeafBandRing(prev, nk, disHour, lm, tick) {
+  const r = _sagLeafDisRing(prev).map((e) => [e[0], Number(e[1])]);
+  let last = r[r.length - 1];
+  if (!last || last[0] !== nk) { last = [nk, 0]; r.push(last); }
+  if (disHour && !(Number(lm) > _SAG_LB.LO)) last[1] = parseFloat((last[1] + tick).toFixed(1));
+  return r.slice(-_SAG_LDIS_NIGHTS);
+}
+// Κατάσταση βραδινής διαβροχής: { o: έναρξη (ms UTC) ή null, n: νύχτα της τελευταίας σημαίας, on: 1 όσο ισχύει }.
+function _sagLeafBandEw(prev, x) {
+  const C = _SAG_LB;
+  const st = { o: (prev && Number.isFinite(Number(prev.o)) && prev.o !== null) ? Number(prev.o) : null,
+    n: (prev && typeof prev.n === 'string') ? prev.n : null, on: 0 };
+  if (!Number.isFinite(x.lmNow)) return st;                       // χωρίς μέτρηση η κατάσταση μένει
+  if (!(x.lmNow > _SAG_LWS_WET)) { st.o = null; return st; }      // στέγνωσε: τέλος επεισοδίου
+  const rise = Number.isFinite(x.lmPrev) && (x.lmNow - x.lmPrev) >= C.EW_RISE && x.hour >= C.EW_H0 && !x.rain
+    && Number.isFinite(x.leafTemp) && Number.isFinite(x.dp) && (x.leafTemp - x.dp) > C.EW_DT;
+  if (rise && (st.o === null || (x.now - st.o) > C.EW_MAX_H * 36e5)) st.o = x.now;
+  if (st.o !== null && x.hour >= C.EW_END0 && x.hour <= C.EW_END1 && (x.now - st.o) <= C.EW_MAX_H * 36e5 && x.now > st.o) {
+    st.on = 1; st.n = moment(st.o).tz(x.tz).format('YYYY-MM-DD');
+  }
+  return st;
+}
 const _SAG_LWS_SHADE_DT   = 5;    // °C — ίδιο κατώφλι με το LWS-SUN-01
 const _SAG_CANOPY_COOLING = 1.5;  // °C ψύξη φύλλου έναντι αέρα τη νύχτα
 const _SAG_LWS_RAIN_MM    = 0.2;  // mm/h που ήδη βρέχουν το φύλλωμα
@@ -9030,6 +9088,13 @@ function calculate_InfectionHours(hourTick, measurements, parameters) {
     rain1h: _lwsRain1h,
   });
   const leafIsWet = _lws.wet;
+  // T-LEAFBAND-01 (σκιώδες): μόνο σε καλυμμένη καλλιέργεια· δεν επηρεάζει το leafIsWet ούτε κανέναν μετρητή.
+  const _lbOn = !!(parameters && parameters.covered_cultivation === true);
+  const _lbPrev = _lbOn ? _sagLeafBandParse(getVal(measurements, _SAG_LB.VAR, null)) : null;
+  const _lbFrac = _lbOn ? _sagLeafBandFrac(_lws.lm, leafIsWet) : null;
+  const _lbC = {};
+  let _lbDr = null;
+  let _lbEw = _lbOn ? { o: (_lbPrev && _lbPrev.ew) ? _lbPrev.ew.o : null, n: (_lbPrev && _lbPrev.ew) ? _lbPrev.ew.n : null, on: 0 } : null;
   const _lwsMeasuredWet = leafIsWet && (_lws.source === 'sensor' || _lws.source === 'dew_leaf');   // T-LEAFWET-RH-01
   // T-PHASE0-01 (v50.182) · Ν3: η ΒΡΟΧΗ είναι η πιο βέβαιη διαβροχή, αλλά δεν μετρούσε ως «μετρημένο υγρό φύλλο»· ώρα με
   // βροχή και RH κάτω από το όριο μηδένιζε τον μετρητή. Χωριστή σημαία, ώστε το wetLeafInhibits (ωίδιο αμπελιού) να μην
@@ -9047,6 +9112,11 @@ function calculate_InfectionHours(hourTick, measurements, parameters) {
     if (Number.isFinite(_weNow) && _weNow >= 0 && _weNow <= 100) {
       const _wePrev = Number(getVal(measurements, 'leaf_moisture_prev_hour', NaN));
       indicators.push({ variable: 'leaf_moisture_prev_hour', value: parseFloat(_weNow.toFixed(1)), metadata: { internal: true } });
+      if (_lbOn) {   // T-LEAFBAND-01 (σκιώδες)
+        const _lbTz = measurements.timezone || 'Europe/Athens', _lbNow = new Date(measurements.now).getTime();
+        if (Number.isFinite(_lbNow)) _lbEw = _sagLeafBandEw(_lbPrev && _lbPrev.ew, { now: _lbNow, hour: moment(_lbNow).tz(_lbTz).hour(), tz: _lbTz,
+          lmNow: _weNow, lmPrev: _wePrev, leafTemp: Number(leafTemp), dp: Number(_dpD), rain: _lwsRain1h > _SAG_LWS_RAIN_MM });
+      }
       if (parameters && parameters.covered_cultivation === true && Number.isFinite(_wePrev)
           && _wePrev <= _SAG_LWS_WET && _weNow >= _SAG_LWS_WET + 15 && !(_lwsRain1h > _SAG_LWS_RAIN_MM)) {
         let _hhmm = '';
@@ -9118,6 +9188,7 @@ function calculate_InfectionHours(hourTick, measurements, parameters) {
       let _last = _ring[_ring.length - 1];
       if (!_last || _last[0] !== _nk) { _last = [_nk, 0]; _ring.push(_last); }
       if (_ldHour) _last[1] = parseFloat((_last[1] + _sagTickHours()).toFixed(1));
+      if (_lbOn) _lbDr = _sagLeafBandRing(_lbPrev && _lbPrev.dr, _nk, _ldHour, _ldLm, _sagTickHours());   // T-LEAFBAND-01 (σκιώδες)
       indicators.push({ variable: 'leaf_disagree_ring', value: JSON.stringify(_ring.slice(-_SAG_LDIS_NIGHTS)),
         metadata: { internal: true } });
     }
@@ -9275,7 +9346,20 @@ function calculate_InfectionHours(hourTick, measurements, parameters) {
 
       indicators.push({ variable: counterKey, value: newCount });
       indicators.push({ variable: maxKey, value: Math.max(prevMaxFir, newCount) });
+      if (_lbOn && needsWet) {   // T-LEAFBAND-01 (σκιώδες): ο κανονικός μετρητής έχει ήδη γραφτεί παραπάνω, αμετάβλητος
+        const _lbB = (_lbPrev && _lbPrev.c && Number.isFinite(Number(_lbPrev.c[pathogenKey]))) ? Number(_lbPrev.c[pathogenKey]) : prevCount;
+        _lbC[pathogenKey] = _sagLeafBandNext(_lbB, { lfHere: _lfHere, lfOk: _lfTempOk && _inSeason, frozen: _frozenHere, rainInhibit,
+          frac: _lbFrac, bandOk: tempOk && _inSeason && !_wetInhibit, conditionsOk, tick: _sagTickHours() });
+      }
     }
+  }
+
+  // T-LEAFBAND-01 (σκιώδες): ΕΝΑΣ εσωτερικός δείκτης· η τιμή είναι κείμενο JSON με την κατάσταση της επόμενης ώρας.
+  if (_lbOn) {
+    const _lbDrOut = _lbDr || _sagLeafDisRing(_lbPrev && _lbPrev.dr);   // χωρίς μέτρηση αυτή την ώρα ο δακτύλιος μένει
+    indicators.push({ variable: _SAG_LB.VAR, value: JSON.stringify({ v: 1, f: _lbFrac === null ? null : parseFloat(_lbFrac.toFixed(2)),
+      c: _lbC, ew: _lbEw, dr: _lbDrOut, da: _sagLeafDisState(_lbDrOut).active ? 1 : 0, tz: measurements.timezone || 'Europe/Athens' }),
+      metadata: { internal: true, shadow: true } });
   }
 
   // T-SOILMODELS-01: συσσωρευτής βαθμοωρών Maryblyt (>18,3 °C) — μόνο στην
@@ -22465,6 +22549,11 @@ if (process.env.RPERTICH_TEST_MODE === 'true') {
     _sagDryAirPresent,
     _sagDryAirClass,
     _sagDryAirShadow,
+    _sagLeafBandParse,
+    _sagLeafBandFrac,
+    _sagLeafBandNext,
+    _sagLeafBandEw,
+    _sagLeafBandRing,
     compressFieldBundle,
     decompressFieldBundle,
     CROP_PROFILE,

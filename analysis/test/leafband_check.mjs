@@ -1,6 +1,6 @@
 // Ελεγκτής T-LEAFBAND-01: σκιώδης δείκτης «ζώνη 10–15 % + βραδινή διαβροχή» σε καλυμμένους αγρούς — πυρήνας v50.204 (ΠΡΟΕΤΟΙΜΑΣΙΑ).
 // Χρήση: node analysis/test/leafband_check.mjs --prep=<προετοιμασμένος πυρήνας> [<ωριαίο.json>:<crop>:<covered 0|1>:<οροφή RH ή 0> …]
-// Η βάση είναι ΠΑΝΤΑ το analysis/runPerTich.js του αποθετηρίου. Τα ωριαία αρχεία τα φτιάχνει το export_to_hourly.py.
+// Η βάση είναι το analysis/runPerTich.js του αποθετηρίου, εκτός αν δοθεί --base=<αρχείο> (από 25/12 το αποθετήριο είναι ο v50.204· βάση: git show 59162a6:analysis/runPerTich.js). Τα ωριαία αρχεία τα φτιάχνει το export_to_hourly.py.
 // Ελέγχει: (Α) η αλλαγή είναι μόνο προσθήκες + η γραμμή έκδοσης, (Κ) τους κανόνες των καθαρών συναρτήσεων,
 // (Σ) σε πραγματικές ώρες ΚΑΘΕ δείκτης του πυρήνα μένει ίδιος και προστίθεται μόνο ο leaf_band_shadow, μόνο σε καλυμμένο,
 // (Δ) ο σκιώδης μετρητής συμφωνεί ώρα προς ώρα με την παραλλαγή Α της δοκιμής εκτός συστήματος, (Μ) κάθε σκόπιμη βλάβη πιάνεται.
@@ -9,7 +9,8 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const KPATH = path.join(here, "..", "runPerTich.js");
 const ARGS = process.argv.slice(2), PARG = ARGS.find(a => a.startsWith("--prep="));
 if (!PARG) { console.log("λείπει --prep=<προετοιμασμένος πυρήνας>"); process.exit(2); }
-const BASE = fs.readFileSync(KPATH, "utf8").replace(/\r\n/g, "\n");
+const BARG = ARGS.find(a => a.startsWith("--base="));   // μετά το ανέβασμα: --base=<πυρήνας v50.203 από το git (commit 59162a6)>
+const BASE = fs.readFileSync(BARG ? BARG.slice(7) : KPATH, "utf8").replace(/\r\n/g, "\n");
 const PRAW = fs.readFileSync(PARG.slice(7)), PREP = PRAW.toString("utf8").replace(/\r\n/g, "\n");
 const FILES = ARGS.filter(a => !a.startsWith("--")).map(a => { const p = a.split(":"); const covered = p[p.length - 2] === "1", ceil = Number(p[p.length - 1]) || null; const crop = p[p.length - 4] + ":" + p[p.length - 3]; return { file: p.slice(0, p.length - 4).join(":"), crop, covered, ceil }; });
 const req = createRequire(KPATH);
