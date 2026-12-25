@@ -274,94 +274,91 @@
     .cropZoneGrid, .cropSprayGrid{ grid-template-columns:1fr !important; }
   }
 
+
+  /* ══ T-FORMUX-01 · v32: έξι ενότητες, μία ερώτηση ανά γραμμή (εξήγηση αριστερά, πεδίο δεξιά). Τα <section hidden> μένουν στο έγγραφο: φόρτωση και αποθήκευση διαβάζουν όλα τα πεδία. ══ */
+  :root{ --accent:#1c7a50; --ok:#1c7a50; --ring:rgba(28,122,80,.16); --bg:#f3f6f4; --line:#e2e9e5; --ink:#17251e; --sub:#586860; }
+  .wrap{ max-width:1180px; padding:20px 20px 40px; }
+  .topbar{ background:none; border:0; box-shadow:none; padding:4px 2px 14px; margin:0; }
+  .title-main{ font-size:1.6rem; font-weight:750; letter-spacing:-.02em; }
+  .home-btn{ background:#fff; color:var(--ink); border:1px solid var(--line); font-weight:600; font-size:.95rem; }
+  .home-btn:hover{ background:#fff; border-color:#b9c9c0; }
+  .shell{ display:grid; grid-template-columns:250px minmax(0,1fr); gap:24px; align-items:start; }
+  .steps{ display:flex; flex-direction:column; gap:4px; }
+  .step{ display:flex; gap:12px; align-items:center; text-align:left; border:0; background:none; border-radius:12px; padding:11px 12px; cursor:pointer; color:var(--ink); font:inherit; }
+  .step:hover{ background:#e8efeb; }
+  .step.on{ background:#fff; box-shadow:0 1px 3px rgba(20,40,30,.12); }
+  .step:focus-visible, .linkbtn:focus-visible, .btn:focus-visible, .home-btn:focus-visible{ outline:3px solid var(--ring); outline-offset:1px; }
+  .step .num{ flex:none; width:28px; height:28px; border-radius:50%; display:grid; place-items:center; font-size:.85rem; font-weight:700; background:#dfe8e3; color:#3c4f45; }
+  .step.on .num{ background:var(--accent); color:#fff; }
+  .step b{ display:block; font-size:.97rem; font-weight:650; line-height:1.25; }
+  .step small{ display:block; font-size:.82rem; color:var(--sub); margin-top:2px; }
+  .step small.miss{ color:#96500a; } .step small.done{ color:var(--accent); }
+  .sheet{ background:#fff; border:1px solid var(--line); border-radius:18px; padding:26px 30px 18px; min-height:560px; display:flex; flex-direction:column; }
+  .panel > header{ margin-bottom:18px; } .panel h2{ margin:0; font-size:1.3rem; letter-spacing:-.01em; } .panel header p{ margin:5px 0 0; color:var(--sub); line-height:1.5; max-width:70ch; }
+  .subhead{ margin:28px 0 4px; } .subhead h3{ margin:0; font-size:1.03rem; } .subhead p{ margin:4px 0 0; color:var(--sub); font-size:.92rem; line-height:1.5; max-width:70ch; }
+  .mapbox{ height:300px; margin-bottom:8px; }
+  .town i{ position:absolute; left:-3px; top:-3px; width:6px; height:6px; border-radius:50%; background:#fff; border:1px solid #17251e; }   .town.up span{ left:-46px !important; top:-23px !important; } .town span{ position:absolute; left:7px; top:-9px; white-space:nowrap; color:#fff; font-size:12.5px; font-weight:650; text-shadow:0 0 3px #000,0 0 3px #000,0 1px 2px #000; }
+  .stack{ display:flex; flex-direction:column; gap:14px; }
+  .btn.add{ margin-top:14px; width:100%; background:#f6faf8; border:1.5px dashed #b6cbc0; color:var(--accent); font-weight:650; }
+  .linkbtn{ border:0; background:none; color:var(--accent); font:inherit; font-size:.88rem; font-weight:600; padding:8px 0 0; cursor:pointer; text-decoration:underline; }
+  .qs > .field{ display:grid; grid-template-columns:minmax(0,1fr) minmax(0,320px); grid-template-rows:auto auto 1fr; column-gap:36px; margin:0; padding:16px 0; border-top:1px solid #edf2ef; }
+  .qs > .field:first-child{ border-top:0; }
+  .qs > .field > label{ grid-column:1; min-height:0; margin:0; font-size:.97rem; color:var(--ink); font-weight:600; }
+  .qs > .field > .muted{ grid-column:1; font-size:.88rem !important; margin-top:4px !important; max-width:62ch; }
+  .qs > .field > input, .qs > .field > select, .qs > .field > .ctl{ grid-column:2; grid-row:1 / span 2; align-self:start; }
+  .qs > .field > .unitHint{ grid-column:2; grid-row:3; }
+  input[type=text], input[type=number], input[type=date], select{ font-size:1rem; min-height:44px; border-color:#cfdbd4; }
+  .cropRow{ background:#fff; border-color:var(--line); }
+  .cropGrid{ grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .periodRow{ grid-template-columns:minmax(0,1fr) minmax(0,260px); align-items:center; }
+  .periodRow .field label{ display:none; } .periodName{ padding:0; }
+  .btn{ font-weight:650; } .btn.danger{ background:none; color:#b3261e; box-shadow:none; }
+  .btn.danger:hover{ background:#fdf0ef; }
+  .actions{ display:flex; gap:10px; align-items:center; margin-top:auto; padding-top:26px; } .actions .grow{ flex:1; }
+  .actions [disabled]{ visibility:hidden; }
+  .last{ margin-top:14px; padding-top:12px; border-top:1px solid #edf2ef; font-size:.88rem; } .last .dot{ display:inline-block; margin-right:6px; }
+  @media (max-width:920px){
+    .wrap{ padding:12px 12px 28px; } .shell{ grid-template-columns:minmax(0,1fr); gap:12px; }
+    .steps{ display:grid; grid-template-columns:1fr 1fr; gap:6px; } .step{ background:#fff; border:1px solid var(--line); padding:9px 10px; gap:9px; min-width:0; } .step.on{ border-color:var(--accent); }
+    .step b{ font-size:.88rem; } .step small{ font-size:.76rem; } .step .num{ width:24px; height:24px; }
+    .sheet{ padding:18px 16px 14px; border-radius:14px; min-height:0; }
+  }
+  @media (max-width:680px){
+    .qs > .field{ display:flex; flex-direction:column; gap:0; padding:14px 0; } .qs > .field > input, .qs > .field > select, .qs > .field > .ctl{ margin-top:9px; align-self:stretch; }
+    .qs > .field > .muted{ order:0; } .qs > .field > input, .qs > .field > select, .qs > .field > .ctl{ order:1; } .qs > .field > .unitHint{ order:2; }
+    .cropGrid, .periodRow{ grid-template-columns:minmax(0,1fr); } .cropRow{ padding:14px; } .cropExtra, .cropIrrigGrid{ grid-template-columns:minmax(0,1fr) !important; }
+    .actions{ flex-wrap:wrap; } .actions .btn.ghost{ flex:1; } .actions .grow{ display:none; } .actions .save{ flex-basis:100%; } .actions [disabled]{ display:none; }
+  }
+.savemsg{margin-top:16px;padding:12px 14px;border-radius:10px;border:1px solid;font-weight:600;line-height:1.45}.savemsg[hidden]{display:none}.savemsg.warn{background:#fff1ec;border-color:#f3c9bb;color:#8a1c12}.savemsg.info{background:#eaf4ee;border-color:#bfdccb;color:#14532d}
 </style>
 </head>
 <body>
 <div class="wrap">
-
-  <!-- Top bar with Αρχική -->
-  <div class="topbar">
-    <h1 class="title-main">Παραμετροποίηση Εγκατάστασης</h1>
-    <button id="homeBtn" type="button" class="home-btn">Αρχική</button>
-  </div>
-
+  <div class="topbar"><h1 class="title-main">Ρυθμίσεις αγρού</h1><button id="homeBtn" type="button" class="home-btn">Αρχική</button></div>
   <div id="banner" class="banner" style="display:none"></div>
-
-  <div class="row">
-    <div class="card">
-      <p class="title">Τοποθεσία</p>
-      <div id="map" class="mapbox"></div>
-      <div class="map-actions">
-        <button id="btnClearMarker" class="btn ghost">Καθαρισμός σημείου</button>
-      </div>
-      <div class="field">
-        <label>Συντεταγμένες</label>
-        <input id="coordinates" type="text" class="mono" placeholder="π.χ. 35.3469073, 24.7392214" />
-      </div>
-    </div>
-
-    <div class="card">
-      <p class="title">Βασικά στοιχεία καλλιέργειας</p>
-
-      <!-- Multi-crops -->
-      <div class="field">
-        <label>Καλλιέργειες στο χωράφι</label>
-        <div id="cropsList" style="display:flex; flex-direction:column; gap:10px;"></div>
-        <div class="map-actions" style="margin-top:10px">
-          <button id="btnAddCrop" class="btn ghost" type="button">+ Προσθήκη καλλιέργειας</button>
+  <div class="shell">
+    <nav class="steps" aria-label="Ενότητες"><button type="button" class="step on" data-step="field"><span class="num">1</span><span class="tx"><b>Αγρός και θέση</b><small id="st_field"></small></span></button><button type="button" class="step" data-step="crops"><span class="num">2</span><span class="tx"><b>Καλλιέργειες</b><small id="st_crops"></small></span></button><button type="button" class="step" data-step="soil"><span class="num">3</span><span class="tx"><b>Έδαφος και αισθητήρες</b><small id="st_soil"></small></span></button><button type="button" class="step" data-step="water"><span class="num">4</span><span class="tx"><b>Πότισμα και νερό</b><small id="st_water"></small></span></button><button type="button" class="step" data-step="zones"><span class="num">5</span><span class="tx"><b>Ζώνες άρδευσης</b><small id="st_zones">Προαιρετικό</small></span></button><button type="button" class="step" data-step="hist"><span class="num">6</span><span class="tx"><b>Ιστορικό και πληγές</b><small id="st_hist">Προαιρετικό</small></span></button></nav>
+    <main class="sheet">
+<section class="panel" id="p_field">
+<header><h2>Αγρός και θέση</h2><p>Πού βρίσκεται ο αγρός, πόσο μεγάλος είναι και αν είναι θερμοκήπιο.</p></header>
+<div id="map" class="mapbox"></div><div class="qs"><div class="field"><label>Συντεταγμένες</label><div class="muted">Πατήστε στον χάρτη ή γράψτε πλάτος και μήκος. Από τη θέση βγαίνει η πρόγνωση καιρού.</div><div class="ctl"><input id="coordinates" type="text" class="mono" placeholder="π.χ. 35.3469073, 24.7392214" /><button id="btnClearMarker" class="linkbtn">Καθαρισμός σημείου</button></div></div>
+<div class="field">
+          <label>Συνολική έκταση αγρού (m²)</label>
+          <input id="area" type="number" step="1" min="0" placeholder="π.χ. 25000" />
+          <div class="muted" style="font-size:.85rem; margin-top:4px">1 στρέμμα = 1.000 m²</div>
         </div>
-      </div>
-      <!-- v29 · T-ZONES-01: ζώνες άρδευσης (φάση 1, χωρίς βάνες) -->
-      <div class="field">
-        <label>Ζώνες άρδευσης (προαιρετικό)</label>
-        <div class="muted" style="font-size:.85rem; margin-bottom:6px">Ζώνη είναι ό,τι ποτίζεται μαζί (μία βάνα ή γραμμή). Μπορεί να έχει μία ή περισσότερες καλλιέργειες και δικούς της αισθητήρες εδάφους. Για κάθε ζώνη το σύστημα υπολογίζει υγρασία και λίτρα με τους αισθητήρες της και τα m² κάθε καλλιέργειας μέσα της. Χωρίς ζώνες όλα μένουν όπως είναι.</div>
-        <div id="zonesList" style="display:flex; flex-direction:column; gap:10px;"></div>
-        <div class="map-actions" style="margin-top:10px">
-          <button id="btnAddZone" class="btn ghost" type="button" onclick="_sagZoneAdd()">+ Προσθήκη ζώνης</button>
+<div class="field">
+          <label>Σύνολο δέντρων / φυτών</label>
+          <input id="total_plants" type="number" step="1" min="0" placeholder="π.χ. 650" />
+          <div class="muted" style="font-size:.85rem; margin-top:4px" id="totalPlantsNote">Ή δηλώστε τα φυτά ανά καλλιέργεια, στην ενότητα «Καλλιέργειες».</div>
+          <div class="muted" style="font-size:.85rem; margin-top:2px" id="densityHint">—</div>
         </div>
-      </div>
-
-      <!-- Legacy primary crop selects (kept for backward compatibility, auto-synced with 1st crop) -->
-      <div class="field" style="display:none">
-        <label>Κατηγορία καλλιέργειας (legacy)</label>
-        <select id="cultivation_type_general"></select>
-      </div>
-      <div class="field" style="display:none">
-        <label>Τύπος / Ποικιλία</label>
-        <select id="cultivation_type"></select>
-      </div>
-
-
-      <div class="grid-3">
-        <div class="field">
-          <label>Τύπος εδάφους</label>
-          <select id="soil_type"></select>
-          <div class="muted" style="font-size:.85rem; margin-top:4px" id="soilHint">Καθορίζει πόσο νερό συγκρατεί το χωράφι</div>
+<div class="field">
+          <label>Υψόμετρο (m από τη θάλασσα)</label>
+          <input id="elevation_m" type="number" step="1" placeholder="π.χ. 350" />
+          <div class="muted" style="font-size:.85rem; margin-top:4px">Επηρεάζει τον υπολογισμό εξατμισοδιαπνοής</div>
         </div>
-        <div class="field">
-          <label>Μέθοδος ποτίσματος</label>
-          <select id="irrigation_system"></select>
-          <div class="muted" style="font-size:.85rem; margin-top:4px" id="irrigHint">—</div>
-        </div>
-        <div class="field">
-          <label>Ποιότητα νερού</label>
-          <select id="water_quality"></select>
-          <div class="muted" style="font-size:.85rem; margin-top:4px" id="waterHint">—</div>
-        </div>
-      </div>
-
-      <!-- v5: T-STONE-01 — σε πετρώδη εδάφη το διαθέσιμο νερό υπερεκτιμούνταν
-           και το πότισμα προτεινόταν αργότερα απ' όσο έπρεπε. -->
-      <div class="grid-3">
-        <div class="field">
-          <label>Πέτρες / χαλίκι στο έδαφος (%)</label>
-          <input id="stone_fraction_pct" type="number" step="1" min="0" max="70" placeholder="π.χ. 20" />
-          <div class="muted" style="font-size:.85rem; margin-top:4px">Κατ' όγκο, εκτίμηση. Κενό = 0 %. Οι πέτρες δεν κρατούν νερό — το σύστημα μικραίνει ανάλογα τη δεξαμενή του εδάφους.</div>
-        </div>
-      </div>
-
-      <div class="grid-3">
-        <div class="field">
+<div class="field">
           <label>Καλυμμένη καλλιέργεια (θερμοκήπιο)</label>
           <select id="covered_cultivation">
             <option value="false">Όχι — υπαίθρια</option>
@@ -369,61 +366,145 @@
           </select>
           <div class="muted" style="font-size:.85rem; margin-top:4px">Σε καλυμμένη: η βροχή του σταθμού αγνοείται και το όριο θερμοκρασίας αέρα φτάνει 65 °C</div>
         </div>
-        <!-- v20 · 24/9/2026 · T-METER-FORM-01: ο ελεγκτής Milesight μετρά ΠΑΛΜΟΥΣ· χωρίς υδρόμετρο ο
-             καταχωρητής δεν είναι νερό. Το widget δείχνει «Μετρητής νερού» μόνο αν δηλωθεί ΝΑΙ. -->
-        <div class="field">
-          <label>Υδρόμετρο συνδεδεμένο στον ελεγκτή</label>
-          <select id="has_water_meter">
-            <option value="false">Όχι — χωρίς υδρόμετρο</option>
-            <option value="true">Ναι — υδρόμετρο παλμών στην είσοδο του ελεγκτή</option>
-          </select>
-          <div class="muted" style="font-size:.85rem; margin-top:4px">Χωρίς υδρόμετρο ο ελεγκτής μετρά μόνο παλμούς — δεν είναι κυβικά νερού. Το ταμπλό κρύβει τον «Μετρητή νερού» όσο είναι «Όχι».</div>
-        </div>
-        <!-- v5: T-COVER-01 — μόνο για καλυμμένη καλλιέργεια· αλλιώς αγνοούνται. -->
-        <div class="field" id="fld_cover_transmissivity">
+<div class="field" id="fld_cover_transmissivity">
           <label>Διαπερατότητα καλύμματος στο φως (%)</label>
           <input id="cover_transmissivity_pct" type="number" step="1" min="20" max="100" placeholder="π.χ. 65" />
           <div class="muted" style="font-size:.85rem; margin-top:4px">Πόσο φως περνά το πλαστικό/δίχτυ. Κενό = 65 % (τυπικό πολυαιθυλένιο). Μόνο για καλυμμένη καλλιέργεια.</div>
         </div>
-        <div class="field" id="fld_cover_light_inside">
+<div class="field" id="fld_cover_light_inside">
           <label>Ο αισθητήρας φωτός είναι ΜΕΣΑ στο θερμοκήπιο;</label>
           <select id="cover_light_sensor_inside">
             <option value="false">Όχι — έξω / στο ύπαιθρο</option>
             <option value="true">Ναι — μέσα στο κάλυμμα</option>
           </select>
           <div class="muted" style="font-size:.85rem; margin-top:4px">Αν είναι μέσα, το φως που μετρά είναι ήδη μειωμένο και ΔΕΝ ξαναμειώνεται — αλλιώς το πότισμα υποεκτιμάται.</div>
+        </div></div>
+</section>
+<section class="panel" id="p_crops" hidden>
+<header><h2>Καλλιέργειες</h2><p>Τι καλλιεργείται στον αγρό και πότε ξεκίνησε κάθε στάδιο.</p></header>
+<div id="cropsList" class="stack"></div><button id="btnAddCrop" class="btn add" type="button">+ Προσθήκη καλλιέργειας</button>
+</section>
+<section class="panel" id="p_soil" hidden>
+<header><h2>Έδαφος και αισθητήρες</h2><p>Πόσο νερό κρατά το χώμα και σε ποιο βάθος μετρούν οι αισθητήρες.</p></header>
+<div class="qs"><div class="field">
+          <label>Τύπος εδάφους</label>
+          <select id="soil_type"></select>
+          <div class="muted" style="font-size:.85rem; margin-top:4px" id="soilHint">Καθορίζει πόσο νερό συγκρατεί το χωράφι</div>
         </div>
-      </div>
-
-      <!-- T-SOILMODELS-01 (v50.17): ιστορικό εδαφογενών, νηματώδεις, πληγές.
-           Όλα προαιρετικά — χωρίς απάντηση τα μοντέλα μένουν ουδέτερα. -->
-      <p class="title" id="histSectionTitle" style="margin-top:18px">Ιστορικό αγρού &amp; πληγές <span class="muted" style="font-weight:400; font-size:.85rem">(προαιρετικό — ακριβέστερες προβλέψεις εδαφογενών ασθενειών)</span></p>
-
-      <div class="grid-3">
-        <div class="field" id="fld_hist_vert">
+<div class="field">
+          <label>Πέτρες / χαλίκι στο έδαφος (%)</label>
+          <input id="stone_fraction_pct" type="number" step="1" min="0" max="70" placeholder="π.χ. 20" />
+          <div class="muted" style="font-size:.85rem; margin-top:4px">Κατ' όγκο, εκτίμηση. Κενό = 0 %. Οι πέτρες δεν κρατούν νερό — το σύστημα μικραίνει ανάλογα τη δεξαμενή του εδάφους.</div>
+        </div></div><div class="subhead"><h3>Αισθητήρες εδάφους</h3></div><div class="muted" id="depthMixNote" style="display:none; font-size:.85rem; padding:8px 10px; border-radius:8px; background:#fff7ed; border:1px solid #fed7aa; color:#8a4b12"></div><div class="qs"><div class="field" id="soilRefWrap" style="display:none">
+          <label>Αισθητήρας απόφασης εδάφους</label>
+          <select id="soil_ref_device" onchange="this.dataset.touched='1'"><option value="">Δεν έχει δηλωθεί — μέσος όρος όλων</option></select>
+          <div class="muted" style="font-size:.85rem; margin-top:4px" id="soilRefNote">—</div>
+        </div>
+<div class="field">
+          <label>Αισθητήρες εδάφους σε</label>
+          <select id="soil_depth_count" onchange="_sagDepthUi()">
+            <option value="2">Δύο βάθη (ρηχό και βαθύ)</option>
+            <option value="1">Ένα βάθος</option>
+          </select>
+          <div class="muted" style="font-size:.85rem; margin-top:4px" id="depthCountNote">Πόσα βάθη μετρά ο αισθητήρας εδάφους του αγρού.</div>
+        </div>
+<div class="field" id="depthPortWrap" style="display:none">
+          <label>Ποια θύρα του αισθητήρα είναι στο έδαφος</label>
+          <select id="soil_depth_port">
+            <option value="1">Θύρα 1</option>
+            <option value="2">Θύρα 2</option>
+            <option value="3">Και οι δύο — δύο σημεία στο ίδιο βάθος (μέσος όρος)</option>   <!-- v28 · T-DEPTH1-03 -->
+          </select>
+          <div class="muted" style="font-size:.85rem; margin-top:4px">Μόνο για αισθητήρες με δύο θύρες (Dragino SE0X / LSE02). Αισθητήρας μίας σόνδας (LSE01) αναγνωρίζεται αυτόματα. «Και οι δύο»: οι δύο σόνδες είναι στο ίδιο βάθος σε διαφορετικά σημεία· η άρδευση βγαίνει από τον μέσο όρο και κάθε σημείο φαίνεται χωριστά. Πολλοί αισθητήρες μίας σόνδας στο ίδιο βάθος δίνουν ήδη μέσο όρο.</div>
+        </div>
+<div class="field">
+          <label id="shallowDepthLabel">Βάθος Αισθητήρα (Ρηχό) (cm)</label>
+          <input id="sensorShallow_depth_cm" type="number" step="1" placeholder="π.χ. 10" />
+        </div>
+<div class="field" id="deepDepthWrap">
+          <label>Βάθος Αισθητήρα (Βαθύ) (cm)</label>
+          <input id="sensor_deep_depth_cm" type="number" step="1" placeholder="π.χ. 30" />
+        </div></div>
+</section>
+<section class="panel" id="p_water" hidden>
+<header><h2>Πότισμα και νερό</h2><p>Από εδώ βγαίνουν τα λίτρα και η διάρκεια κάθε ποτίσματος.</p></header>
+<div class="qs"><div class="field">
+          <label>Μέθοδος ποτίσματος</label>
+          <select id="irrigation_system"></select>
+          <div class="muted" style="font-size:.85rem; margin-top:4px" id="irrigHint">—</div>
+        </div>
+<div class="field">
+          <label>Ποιότητα νερού</label>
+          <select id="water_quality"></select>
+          <div class="muted" style="font-size:.85rem; margin-top:4px" id="waterHint">—</div>
+        </div>
+<div class="field">
+          <label>Υδρόμετρο συνδεδεμένο στον ελεγκτή</label>
+          <select id="has_water_meter">
+            <option value="false">Όχι — χωρίς υδρόμετρο</option>
+            <option value="true">Ναι — υδρόμετρο παλμών στην είσοδο του ελεγκτή</option>
+          </select>
+          <div class="muted" style="font-size:.85rem; margin-top:4px">Χωρίς υδρόμετρο ο ελεγκτής μετρά μόνο παλμούς — δεν είναι κυβικά νερού. Το ταμπλό κρύβει τον «Μετρητή νερού» όσο είναι «Όχι».</div>
+        </div></div><div class="subhead"><h3>Σταλάκτες και δίκτυο</h3><p>Με τα στοιχεία του δικτύου σας η δόση και η διάρκεια υπολογίζονται ακριβώς. Χωρίς αυτά χρησιμοποιούνται τυπικές τιμές.</p></div><div class="qs"><div class="field">
+            <label>Παροχή σταλάκτη (L/h)</label>
+            <input id="irrig_emitter_lph" type="text" inputmode="decimal" placeholder="π.χ. 4" />
+          </div>
+<div class="field">
+            <label>Απόσταση σταλακτήρων (m)</label>
+            <input id="irrig_emitter_spacing_m" type="text" inputmode="decimal" placeholder="π.χ. 0,75" />
+          </div>
+<div class="field">
+            <label>Απόσταση γραμμών (m)</label>
+            <input id="irrig_row_spacing_m" type="text" inputmode="decimal" placeholder="π.χ. 5" />
+          </div>
+<div class="field">
+            <label>Βρεχόμενο ποσοστό επιφάνειας (%)</label>
+            <input id="irrig_fw_pct" type="number" step="1" min="1" max="100" placeholder="π.χ. 30" />
+            <div class="muted" style="font-size:.85rem; margin-top:4px">
+              Στάγδην 15-40 % · Μικροεκτοξευτήρες 50-70 % · Εκτοξευτήρες/κατάκλυση 100 %
+            </div>
+          </div>
+<div class="field">
+            <label>Μετρημένη απόδοση δικτύου (%)</label>
+            <input id="irrig_efficiency_pct" type="number" step="1" min="30" max="100" placeholder="π.χ. 90" />
+            <div class="muted" style="font-size:.85rem; margin-top:4px">Αν δεν ξέρεις, άφησέ το κενό</div>
+          </div>
+<div class="field">
+            <label>Υπολογιζόμενος ρυθμός (mm/h)</label>
+            <input id="irrig_rate_calc" type="text" readonly style="background:#f2f5f9" placeholder="—" />
+            <div class="muted" style="font-size:.85rem; margin-top:4px">Προκύπτει αυτόματα</div>
+          </div></div><div class="subhead"><h3>Αλατότητα νερού</h3><p>Συμπληρώστε τα αν έχετε ανάλυση νερού. Χωρίς ανάλυση χρησιμοποιείται η τυπική τιμή της κατηγορίας που επιλέξατε.</p></div><div class="qs"><div class="field"><label>EC νερού άρδευσης / έκπλυσης (dS/m)</label><input id="water_ecw_dsm" type="text" inputmode="decimal" placeholder="π.χ. 1,6" /><div class="muted">Αυτή η τιμή μπαίνει στον υπολογισμό έκπλυσης αλάτων. Αν η ανάλυση δίνει μS/cm, διαιρέστε με 1.000.</div></div>
+<div class="field"><label>Ημερομηνία μέτρησης του νερού</label><input id="water_ecw_measured_on" type="date" /></div>
+<div class="field"><label>EC μείγματος λίπανσης στον σταλάκτη (dS/m)</label><input id="fert_ecw_dsm" type="text" inputmode="decimal" placeholder="π.χ. 2,8" /><div class="muted">Το τελικό διάλυμα όπως πέφτει στο χωράφι. Αν δεν κάνετε υδρολίπανση, αφήστε το κενό.</div></div>
+<div class="field"><label>Ημερομηνία μέτρησης του μείγματος</label><input id="fert_ecw_measured_on" type="date" /></div></div>
+</section>
+<section class="panel" id="p_zones" hidden>
+<header><h2>Ζώνες άρδευσης</h2><p>Ζώνη είναι ό,τι ποτίζεται μαζί (μία βάνα ή γραμμή). Μπορεί να έχει μία ή περισσότερες καλλιέργειες και δικούς της αισθητήρες εδάφους. Για κάθε ζώνη το σύστημα υπολογίζει υγρασία και λίτρα με τους αισθητήρες της και τα m² κάθε καλλιέργειας μέσα της. Χωρίς ζώνες όλα μένουν όπως είναι.</p></header>
+<div id="zonesList" class="stack"></div><button id="btnAddZone" class="btn add" type="button" onclick="_sagZoneAdd()">+ Προσθήκη ζώνης</button>
+</section>
+<section class="panel" id="p_hist" hidden>
+<header><h2>Ιστορικό και πληγές</h2><p>Βοηθά στην πρόβλεψη ασθενειών που μένουν στο έδαφος ή μπαίνουν από πληγές. Εμφανίζονται μόνο όσα αφορούν τις καλλιέργειές σας.</p></header>
+<div class="subhead" id="histSectionTitle"><h3>Ασθένειες εδάφους και νηματώδεις</h3></div><div class="qs"><div class="field" id="fld_hist_vert">
           <label>Βερτισιλλίωση (αδρομύκωση) στο παρελθόν;</label>
           <select id="hist_verticillium"><option value="">Άγνωστο</option><option value="no">Δεν έχει εμφανιστεί</option><option value="0">Φέτος</option><option value="1">Πριν 1-2 χρόνια</option><option value="3">Πριν 3-5 χρόνια</option><option value="7">Πριν 6+ χρόνια</option></select>
           <div class="muted" style="font-size:.85rem; margin-top:4px">Μαράνσεις σε ελιά, ντομάτα, πιπεριά, μελιτζάνα, πατάτα, φράουλα, αγγούρι, πεπόνι, καρπούζι, αγκινάρα, βαμβάκι, ηλίανθο, μέντα</div>
         </div>
-        <div class="field" id="fld_hist_phyt">
+<div class="field" id="fld_hist_phyt">
           <label>Φυτόφθορα λαιμού/ριζών στο παρελθόν;</label>
           <select id="hist_phytophthora"><option value="">Άγνωστο</option><option value="no">Δεν έχει εμφανιστεί</option><option value="0">Φέτος</option><option value="1">Πριν 1-2 χρόνια</option><option value="3">Πριν 3-5 χρόνια</option><option value="7">Πριν 6+ χρόνια</option></select>
           <div class="muted" style="font-size:.85rem; margin-top:4px">Σήψεις λαιμού σε πιπεριά, ντομάτα, μελιτζάνα, αγγούρι, κολοκύθι, πεπόνι, καρπούζι</div>
         </div>
-        <div class="field" id="fld_hist_scler">
+<div class="field" id="fld_hist_scler">
           <label>Σκληρωτινίαση (λευκή σήψη) στο παρελθόν;</label>
           <select id="hist_sclerotinia"><option value="">Άγνωστο</option><option value="no">Δεν έχει εμφανιστεί</option><option value="0">Φέτος</option><option value="1">Πριν 1-2 χρόνια</option><option value="3">Πριν 3-5 χρόνια</option><option value="7">Πριν 6+ χρόνια</option></select>
           <div class="muted" style="font-size:.85rem; margin-top:4px">Βαμβακώδης μούχλα με μαύρα σκληρώτια σε μαρούλι, λάχανο, μπρόκολο, καρότο, φασόλια, ντομάτα, πιπεριά, μελιτζάνα, πατάτα, φράουλα, κολοκυνθοειδή, αγκινάρα, ηλίανθο</div>
         </div>
-      </div>
-
-      <div class="grid-3">
-        <div class="field" id="fld_hist_rhizo">
+<div class="field" id="fld_hist_rhizo">
           <label>Ριζοκτόνια στο παρελθόν;</label>
           <select id="hist_rhizoctonia"><option value="">Άγνωστο</option><option value="no">Δεν έχει εμφανιστεί</option><option value="0">Φέτος</option><option value="1">Πριν 1-2 χρόνια</option><option value="3">Πριν 3-5 χρόνια</option><option value="7">Πριν 6+ χρόνια</option></select>
           <div class="muted" style="font-size:.85rem; margin-top:4px">Καστανά έλκη σε πατάτα και ζαχαρότευτλα</div>
         </div>
-        <div class="field" id="fld_susc_years">
+<div class="field" id="fld_susc_years">
           <label>Έτη με ευπαθή καλλιέργεια στην 5ετία</label>
           <select id="susceptible_years_5yr">
             <option value="">Άγνωστο</option>
@@ -433,7 +514,7 @@
           </select>
           <div class="muted" style="font-size:.85rem; margin-top:4px">Πόσα από τα 5 τελευταία χρόνια είχε καλλιέργεια ευπαθή στα εδαφογενή παθογόνα που παρακολουθεί το σύστημα (ντομάτα, πιπεριά, μελιτζάνα, πατάτα, κολοκυνθοειδή, μαρούλι, λάχανο, καρότο, φασόλια, φράουλα, αγκινάρα, βαμβάκι, ηλίανθο, ελιά)</div>
         </div>
-        <div class="field" id="fld_nem_found">
+<div class="field" id="fld_nem_found">
           <label>Νηματώδεις (3ετία);</label>
           <select id="nem_found_3yr">
             <option value="">Άγνωστο</option>
@@ -442,11 +523,7 @@
           </select>
           <div class="muted" style="font-size:.85rem; margin-top:4px">Κομβοποίηση ριζών σε ντομάτα, μελιτζάνα, αγγούρι, κολοκύθι, πεπόνι, καρπούζι, πιπεριά· διακλάδωση ρίζας στο καρότο — την τελευταία τριετία</div>
         </div>
-      </div>
-
-      <!-- v31 · T-NEMLAB-01: αποτέλεσμα δείγματος νηματωδών -->
-      <div class="grid-3">
-        <div class="field" id="fld_nem_lab_result">
+<div class="field" id="fld_nem_lab_result">
           <label>Τελευταίο δείγμα για νηματώδεις: αποτέλεσμα</label>
           <select id="nem_lab_result">
             <option value="">Δεν έχει γίνει δείγμα</option>
@@ -455,15 +532,12 @@
           </select>
           <div class="muted" style="font-size:.85rem; margin-top:4px">Από την απάντηση του εργαστηρίου. Η κάρτα στο ταμπλό αλλάζει το επόμενο πρωί.</div>
         </div>
-        <div class="field" id="fld_nem_lab_date">
+<div class="field" id="fld_nem_lab_date">
           <label>Ημερομηνία που πάρθηκε το δείγμα</label>
           <input id="nem_lab_date" type="date" />
           <div class="muted" style="font-size:.85rem; margin-top:4px">Η ημέρα που πάρθηκε το χώμα, όχι η ημέρα της απάντησης. Μετά από καθαρό δείγμα η υπενθύμιση σταματά για 90 ημέρες.</div>
         </div>
-      </div>
-
-      <div class="grid-3">
-        <div class="field" id="fld_nem_solar">
+<div class="field" id="fld_nem_solar">
           <label>Ηλιοαπολύμανση τελευταίου 12μήνου;</label>
           <!-- T-NEM3STATE-01 (v18 · 9/9/2026, παγίδα #22): η προεπιλογή ήταν «Όχι» —
                κάθε αποθήκευση δήλωνε «όχι ηλιοαπολύμανση» για παραγωγό που δεν ρωτήθηκε.
@@ -474,7 +548,7 @@
             <option value="true">Ναι</option>
           </select>
         </div>
-        <div class="field" id="fld_nem_resistant">
+<div class="field" id="fld_nem_resistant">
           <label>Ανθεκτική ποικιλία/υποκείμενο σε νηματώδεις;</label>
           <!-- T-NEM3STATE-01: το «Όχι / Άγνωστο» έσμιγε δύο διαφορετικές απαντήσεις. -->
           <select id="nem_resistant_cultivar">
@@ -484,7 +558,7 @@
           </select>
           <div class="muted" style="font-size:.85rem; margin-top:4px">π.χ. ντομάτα με γονίδιο Mi, εμβολιασμένα φυτά</div>
         </div>
-        <div class="field" id="fld_knot">
+<div class="field" id="fld_knot">
           <label>Καρκινώματα στα δέντρα (ελιά);</label>
           <select id="knot_observations">
             <option value="">Καθόλου / Άγνωστο</option>
@@ -492,171 +566,31 @@
             <option value="heavy">Πολλά</option>
           </select>
           <div class="muted" style="font-size:.85rem; margin-top:4px">Εξογκώματα καρκίνωσης σε κλαδιά — δείχνουν εγκατεστημένο βακτήριο</div>
-        </div>
-      </div>
-
-      <div class="grid-3">
-        <div class="field" id="fld_wound_pruning" style="display:none">
+        </div></div><div class="subhead" id="woundTitle"><h3>Πληγές στα φυτά</h3></div><div class="qs"><div class="field" id="fld_wound_pruning" style="display:none">
           <label>Τελευταίο κλάδεμα / ράβδισμα</label>
           <input id="wound_pruning_date" type="date" />
           <div class="muted" style="font-size:.85rem; margin-top:4px">Οι τομές είναι πύλες εισόδου βακτηρίων για ~2 εβδομάδες</div>
         </div>
-        <div class="field" id="fld_wound_hail">
+<div class="field" id="fld_wound_hail">
           <label>Πρόσφατο χαλάζι</label>
           <input id="wound_hail_date" type="date" />
           <div class="muted" style="font-size:.85rem; margin-top:4px">Οι πληγές του χαλαζιού είναι πύλες εισόδου βακτηρίων</div>
         </div>
-        <div class="field" id="fld_wound_frost">
+<div class="field" id="fld_wound_frost">
           <label>Πρόσφατος παγετός</label>
           <input id="wound_frost_date" type="date" />
           <div class="muted" style="font-size:.85rem; margin-top:4px">Τα σκασίματα παγετού μολύνονται έως και 6 μήνες μετά</div>
-        </div>
-      </div>
-
-      <div class="grid-3">
-        <div class="field">
-          <label>Συνολική έκταση αγρού (m²)</label>
-          <input id="area" type="number" step="1" min="0" placeholder="π.χ. 25000" />
-          <div class="muted" style="font-size:.85rem; margin-top:4px">1 στρέμμα = 1.000 m²</div>
-        </div>
-        <div class="field">
-          <label>Σύνολο δέντρων / φυτών</label>
-          <input id="total_plants" type="number" step="1" min="0" placeholder="π.χ. 650" />
-          <div class="muted" style="font-size:.85rem; margin-top:4px" id="totalPlantsNote">Ή δηλώστε τα φυτά ανά καλλιέργεια παραπάνω.</div>
-          <div class="muted" style="font-size:.85rem; margin-top:2px" id="densityHint">—</div>
-        </div>
-      </div>
-
-      <div class="grid-3">
-        <div class="field" style="grid-column:1/-1; margin:0 0 6px 0">
-          <div class="muted" id="depthMixNote" style="display:none; font-size:.85rem; padding:8px 10px; border-radius:8px; background:#fff7ed; border:1px solid #fed7aa; color:#8a4b12"></div>
-        </div>
-        <!-- v25 · T-SOILREF-02: αισθητήρας απόφασης — φαίνεται ΜΟΝΟ όταν ο αγρός έχει ≥2 σόνδες στο ίδιο βάθος -->
-        <div class="field" id="soilRefWrap" style="grid-column:1/-1; display:none">
-          <label>Αισθητήρας απόφασης εδάφους</label>
-          <select id="soil_ref_device" onchange="this.dataset.touched='1'"><option value="">Δεν έχει δηλωθεί — μέσος όρος όλων</option></select>
-          <div class="muted" style="font-size:.85rem; margin-top:4px" id="soilRefNote">—</div>
-        </div>
-        <!-- v26 · T-DEPTH1-01: ένα ή δύο βάθη αισθητήρα εδάφους -->
-        <div class="field">
-          <label>Αισθητήρες εδάφους σε</label>
-          <select id="soil_depth_count" onchange="_sagDepthUi()">
-            <option value="2">Δύο βάθη (ρηχό και βαθύ)</option>
-            <option value="1">Ένα βάθος</option>
-          </select>
-          <div class="muted" style="font-size:.85rem; margin-top:4px" id="depthCountNote">Πόσα βάθη μετρά ο αισθητήρας εδάφους του αγρού.</div>
-        </div>
-        <!-- v27 · T-DEPTH1-02: με ένα βάθος, ποια θύρα του αισθητήρα είναι στο έδαφος -->
-        <div class="field" id="depthPortWrap" style="display:none">
-          <label>Ποια θύρα του αισθητήρα είναι στο έδαφος</label>
-          <select id="soil_depth_port">
-            <option value="1">Θύρα 1</option>
-            <option value="2">Θύρα 2</option>
-            <option value="3">Και οι δύο — δύο σημεία στο ίδιο βάθος (μέσος όρος)</option>   <!-- v28 · T-DEPTH1-03 -->
-          </select>
-          <div class="muted" style="font-size:.85rem; margin-top:4px">Μόνο για αισθητήρες με δύο θύρες (Dragino SE0X / LSE02). Αισθητήρας μίας σόνδας (LSE01) αναγνωρίζεται αυτόματα. «Και οι δύο»: οι δύο σόνδες είναι στο ίδιο βάθος σε διαφορετικά σημεία· η άρδευση βγαίνει από τον μέσο όρο και κάθε σημείο φαίνεται χωριστά. Πολλοί αισθητήρες μίας σόνδας στο ίδιο βάθος δίνουν ήδη μέσο όρο.</div>
-        </div>
-        <div class="field" id="deepDepthWrap">
-          <label>Βάθος Αισθητήρα (Βαθύ) (cm)</label>
-          <input id="sensor_deep_depth_cm" type="number" step="1" placeholder="π.χ. 30" />
-        </div>
-        <div class="field">
-          <label id="shallowDepthLabel">Βάθος Αισθητήρα (Ρηχό) (cm)</label>
-          <input id="sensorShallow_depth_cm" type="number" step="1" placeholder="π.χ. 10" />
-        </div>
-        <div class="field">
-          <label>Υψόμετρο (m από τη θάλασσα)</label>
-          <input id="elevation_m" type="number" step="1" placeholder="π.χ. 350" />
-          <div class="muted" style="font-size:.85rem; margin-top:4px">Επηρεάζει τον υπολογισμό εξατμισοδιαπνοής</div>
-        </div>
-      </div>
-
-      <details style="margin-top:14px; border:1px solid var(--line); border-radius:10px; padding:10px 12px; background:#fafcff">
-        <summary style="cursor:pointer; font-weight:800; color:var(--ink)">Αλατότητα νερού — αν έχεις ανάλυση</summary>
-        <div class="muted" style="margin:10px 0">
-          Χωρίς αυτή, το σύστημα χρησιμοποιεί την τυπική τιμή της κατηγορίας που επέλεξες.
-          Με μετρημένη τιμή, η απαίτηση έκπλυσης αλάτων υπολογίζεται ακριβώς για το δικό σου νερό
-          — και το ταμπλό γράφει ποια τιμή χρησιμοποιήθηκε.
-        </div>
-        <div class="grid-3">
-          <!-- Φ1 · v19 · 18/9/2026 (Φάση Α αλατότητας, βήμα 1): δύο νερά, με ημερομηνία.
-               Το water_ecw_dsm μένει ως έχει (τροφοδοτεί την έκπλυση → λίτρα). Τα 3 νέα κλειδιά
-               μόνο αποθηκεύονται· ο πυρήνας τα διαβάζει από το Α4 (v50.137). -->
-          <div class="field">
-            <label>EC νερού άρδευσης / έκπλυσης (dS/m) — αυτή μπαίνει στον υπολογισμό έκπλυσης</label>
-            <input id="water_ecw_dsm" type="text" inputmode="decimal" placeholder="π.χ. 1,6" />
-            <div class="muted" style="font-size:.85rem; margin-top:4px">Αν η ανάλυση δίνει μS/cm, διαίρεσε με 1.000</div>
-            <label style="margin-top:6px">Ημερομηνία μέτρησης</label>
-            <input id="water_ecw_measured_on" type="date" />
-          </div>
-          <div class="field">
-            <label>EC μείγματος λίπανσης στον σταλάκτη (dS/m)</label>
-            <input id="fert_ecw_dsm" type="text" inputmode="decimal" placeholder="π.χ. 2,8" />
-            <div class="muted" style="font-size:.85rem; margin-top:4px">Το τελικό διάλυμα όπως πέφτει στο χωράφι. Αν δεν κάνετε υδρολίπανση αφήστε κενό.</div>
-            <label style="margin-top:6px">Ημερομηνία μέτρησης</label>
-            <input id="fert_ecw_measured_on" type="date" />
-          </div>
-        </div>
-      </details>
-
-      <details style="margin-top:14px; border:1px solid var(--line); border-radius:10px; padding:10px 12px; background:#fafcff">
-        <summary style="cursor:pointer; font-weight:800; color:var(--ink)">Λεπτομέρειες άρδευσης — για ακριβέστερη δόση</summary>
-        <div class="muted" style="margin:10px 0">
-          Χωρίς αυτά, το σύστημα χρησιμοποιεί τυπικές τιμές για τη μέθοδο ποτίσματος.
-          Με αυτά, η δόση και η διάρκεια υπολογίζονται στα πραγματικά δεδομένα του δικτύου σου.
-        </div>
-        <div class="grid-3">
-          <div class="field">
-            <label>Παροχή σταλάκτη (L/h)</label>
-            <input id="irrig_emitter_lph" type="text" inputmode="decimal" placeholder="π.χ. 4" />
-          </div>
-          <div class="field">
-            <label>Απόσταση σταλακτήρων (m)</label>
-            <input id="irrig_emitter_spacing_m" type="text" inputmode="decimal" placeholder="π.χ. 0,75" />
-          </div>
-          <div class="field">
-            <label>Απόσταση γραμμών (m)</label>
-            <input id="irrig_row_spacing_m" type="text" inputmode="decimal" placeholder="π.χ. 5" />
-          </div>
-        </div>
-        <div class="grid-3">
-          <div class="field">
-            <label>Βρεχόμενο ποσοστό επιφάνειας (%)</label>
-            <input id="irrig_fw_pct" type="number" step="1" min="1" max="100" placeholder="π.χ. 30" />
-            <div class="muted" style="font-size:.85rem; margin-top:4px">
-              Στάγδην 15-40 % · Μικροεκτοξευτήρες 50-70 % · Εκτοξευτήρες/κατάκλυση 100 %
-            </div>
-          </div>
-          <div class="field">
-            <label>Μετρημένη απόδοση δικτύου (%)</label>
-            <input id="irrig_efficiency_pct" type="number" step="1" min="30" max="100" placeholder="π.χ. 90" />
-            <div class="muted" style="font-size:.85rem; margin-top:4px">Αν δεν ξέρεις, άφησέ το κενό</div>
-          </div>
-          <div class="field">
-            <label>Υπολογιζόμενος ρυθμός (mm/h)</label>
-            <input id="irrig_rate_calc" type="text" readonly style="background:#f2f5f9" placeholder="—" />
-            <div class="muted" style="font-size:.85rem; margin-top:4px">Προκύπτει αυτόματα</div>
-          </div>
-        </div>
-      </details>
-    </div>
+        </div></div>
+</section>
+      <div id="saveMsg" class="savemsg" role="status" hidden></div>
+      <footer class="actions">
+        <button type="button" id="uxPrev" class="btn ghost">Προηγούμενο</button><button type="button" id="uxNext" class="btn ghost">Επόμενο</button>
+        <span class="grow"></span><button id="btnSave" class="btn save">Καταχώριση</button>
+      </footer>
+      <div class="last"><span class="muted">Τελευταία καταχώριση:</span> <span id="lastValidation">—</span> <span id="lastValidationText" class="muted"></span></div>
+    </main>
   </div>
-
-  <div class="row">
-
-    <div class="card">
-      <p class="title">Κατάσταση</p>
-      <div class="field">
-        <label>Τελευταία ειδοποίηση</label>
-        <div id="lastValidation" class="pill"><span class="dot" style="width:10px;height:10px;border-radius:50%;background:#bbb"></span>—</div>
-        <div id="lastValidationText" class="help"></div>
-      </div>
-      <div class="savebar">
-        <button id="btnSave" class="btn save">Καταχώριση</button>
-      </div>
-    </div>
-  </div>
-
+  <div style="display:none"><select id="cultivation_type_general"></select><select id="cultivation_type"></select></div>
 </div>
 
 <!-- Modals -->
@@ -1171,12 +1105,14 @@ function fillSelect(el, options){
     el.appendChild(op);
   });
 }
+var _uxSaid = false;   /* v32: true αφού πατηθεί «Καταχώριση» */
 function showBanner(msg, kind='warn'){
+  if (_uxSaid && $('saveMsg')){ $('saveMsg').textContent = msg; $('saveMsg').className = 'savemsg ' + (kind==='info'?'info':'warn'); $('saveMsg').hidden = false; }
   const el = $('banner'); el.style.display='block';
   el.className = 'banner ' + (kind==='info'?'info':'warn');
   el.textContent = msg;
 }
-function hideBanner(){ $('banner').style.display='none'; }
+function hideBanner(){ if ($('saveMsg')) $('saveMsg').hidden = true; $('banner').style.display='none'; }
 function setSummary(){} /* no-op placeholder */
 function toPeriodString(startEl, endEl){
   const s = $(startEl).value, e = $(endEl).value;
@@ -1205,7 +1141,7 @@ function resolveStoredCoordinates(){
 
 /* ====== MAP init with satellite + labels ====== */
 function initMap(){
-  state.map = L.map('map', { zoomControl:true, attributionControl:true }).setView([38.0, 23.7], 6);
+  state.map = L.map('map', { zoomControl:true, attributionControl:true }).setView([35.22, 24.9], $('map').clientWidth < 560 ? 7 : 8);   /* v32: αρχική εικόνα η Κρήτη */
 
   const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
     maxZoom: 19,
@@ -1219,13 +1155,19 @@ function initMap(){
 
   const labels = L.tileLayer(
     'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
-    { maxZoom: 19, attribution: 'Labels &copy; Esri' }
+    { minZoom: 10, maxZoom: 19, attribution: 'Labels &copy; Esri' }
   );
 
   state.baseLayers = { 'Οδικός': osm, 'Δορυφορικός': esri };
   state.overlayLayers = { 'Ετικέτες': labels };
 
   esri.addTo(state.map); labels.addTo(state.map);
+  /* v32: ως το επίπεδο 9 τα πλακίδια γράφουν λίγες πόλεις και μόνο λατινικά — δικά μας ελληνικά ονόματα· από το 10 και μέσα τα χωριά έρχονται από τα πλακίδια */
+  const towns = L.layerGroup([['Χανιά',35.512,24.018],['Παλαιόχωρα',35.231,23.681],['Ρέθυμνο',35.366,24.482],['Τυμπάκι',35.072,24.768],['Ηράκλειο',35.339,25.133],['Άγιος Νικόλαος',35.191,25.717,'up'],['Ιεράπετρα',35.008,25.736],['Σητεία',35.208,26.105]]
+    .filter(function(t){ return !(t[3] && $('map').clientWidth < 560); })
+    .map(function(t){ return L.marker([t[1], t[2]], { interactive:false, icon: L.divIcon({ className:'town ' + (t[3] || ''), iconSize:[0,0], html:'<i></i><span>' + t[0] + '</span>' }) }); }));
+  const townsSync = function(){ if (state.map.getZoom() < 10) towns.addTo(state.map); else state.map.removeLayer(towns); };
+  state.map.on('zoomend', townsSync); townsSync();
   L.control.layers(state.baseLayers, state.overlayLayers, { collapsed: true }).addTo(state.map);
 
   state.map.on('click', (e)=>{ state.dirty = true; placeMarker(e.latlng.lat, e.latlng.lng); });
@@ -1934,7 +1876,7 @@ function refreshFieldDensityHint(){
     const dh = $('densityHint'); if (!dh) return;
     const rows = document.querySelectorAll('#cropsList .cropRow').length;
     if (rows > 1){
-      dh.textContent = 'Μικτός αγρός — δείτε τα m² ανά φυτό σε κάθε καλλιέργεια παραπάνω.';
+      dh.textContent = 'Μικτός αγρός — δείτε τα m² ανά φυτό σε κάθε καλλιέργεια, στην ενότητα «Καλλιέργειες».';
       dh.style.color = '';
       return;
     }
@@ -1949,7 +1891,7 @@ function refreshFieldDensityHint(){
         + (rng ? ' (τυπικά ' + fmtDen(rng[0]) + '-' + fmtDen(rng[1]) + ')' : '')
         + (bad ? ' ⚠ ελέγξτε έκταση ή αριθμό φυτών' : '');
       dh.style.color = bad ? '#8a1c12' : '';
-    } else { dh.textContent = 'Ή δηλώστε τα φυτά ανά καλλιέργεια παραπάνω.'; dh.style.color = ''; }
+    } else { dh.textContent = ''; dh.style.color = ''; }
   }catch(e){}
 }
 
@@ -1984,7 +1926,7 @@ function syncTotalPlants(){
       if (tp.dataset.auto === '1'){ tp.value = ''; delete tp.dataset.auto; }
       tp.readOnly = false;
       tp.style.background = '';
-      if (note) note.textContent = 'Ή δηλώστε τα φυτά ανά καλλιέργεια παραπάνω.';
+      if (note) note.textContent = 'Ή δηλώστε τα φυτά ανά καλλιέργεια, στην ενότητα «Καλλιέργειες».';
     }
     refreshAllCropDensities();
     refreshFieldDensityHint();
@@ -2679,7 +2621,7 @@ function open(el, anchor){
   el.style.height = h + 'px';
   var card = el.querySelector('.modalCard');
   if (card) {
-    card.style.marginTop = modalTop(anchor) + 'px';
+    card.style.marginTop = Math.max(12, Math.min(modalTop(anchor), h - card.offsetHeight - 16)) + 'px';   /* v32 · T-FORMUX-01 */
     /* Αν το iframe έχει ΔΙΚΗ του μπάρα, φέρ' το και οπτικά μπροστά. Αν δεν
        έχει, η κλήση είναι αβλαβής. */
     try { card.scrollIntoView({ block: 'nearest' }); } catch (e) {}
@@ -2960,6 +2902,7 @@ function applyIncoming(buckets, formLocked){
      φόρτωσης, «πατήστε ΞΑΝΑ») λίγα δευτερόλεπτα αφού εμφανίζονταν, όσο
      έφταναν πακέτα αισθητήρων. Κρύβεται ΜΟΝΟ όταν δεν εκκρεμεί καμία. */
   else if (state.loaded && !state.confCorrupt){ hideBanner(); }
+  _uxStatus();   /* v32 · T-FORMUX-01 */
 }
 
 async function saveNow(){
@@ -3286,6 +3229,42 @@ $('confirmOk').onclick = async () => { closeConfirmModal(); await saveNow(); };
 $('validationOk').onclick = closeValidationModal;
 
 refreshTypeOptions();
+
+
+/* T-FORMUX-01 (v32): εναλλαγή ενοτήτων και ένδειξη ελλείψεων. Δεν γράφει σε κανένα πεδίο. */
+var _uxOrder = ['field','crops','soil','water','zones','hist'], _uxAt = 0;
+function _uxGo(i){
+  _uxAt = Math.max(0, Math.min(_uxOrder.length - 1, i));
+  _uxOrder.forEach(function(k, j){ $('p_' + k).hidden = j !== _uxAt; });
+  document.querySelectorAll('.step').forEach(function(b, j){ b.classList.toggle('on', j === _uxAt); if (j === _uxAt) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current'); });
+  $('uxPrev').disabled = _uxAt === 0; $('uxNext').disabled = _uxAt === _uxOrder.length - 1;
+  if (_uxAt === 0 && state.map) state.map.invalidateSize();
+  _uxStatus();
+}
+function _uxJump(i){ _uxGo(i); try { $('p_' + _uxOrder[_uxAt]).parentNode.scrollIntoView({ block: 'start' }); } catch (e) {} }
+function _uxStatus(){
+  try{
+    var has = function(id){ return String($(id).value || '').trim() !== ''; };
+    var miss = {
+      field: [!parseCoordinates($('coordinates').value) && 'θέση', !has('area') && 'έκταση'],
+      crops: [!currentCropTypes().length && 'καλλιέργεια'],
+      soil:  [!has('soil_type') && 'τύπος εδάφους'],
+      water: [!has('irrigation_system') && 'μέθοδος', !has('water_quality') && 'ποιότητα νερού']
+    };
+    Object.keys(miss).forEach(function(k){ var m = miss[k].filter(Boolean), e = $('st_' + k); e.textContent = m.length ? (m.length > 1 ? 'Λείπουν: ' : 'Λείπει: ') + m.join(', ') : 'Τα βασικά υπάρχουν'; e.className = m.length ? 'miss' : 'done'; });
+    $('woundTitle').style.display = ['fld_wound_pruning','fld_wound_hail','fld_wound_frost'].some(function(i){ return $(i).style.display !== 'none'; }) ? '' : 'none';
+    document.querySelectorAll('#cropsList .cropRow').forEach(function(r, i){
+      var t = r.querySelector('.crop_type'), o = t && t.value && t.options[t.selectedIndex];
+      r.querySelector('.cropRowTop .muted').textContent = 'Καλλιέργεια ' + (i + 1) + (o ? ' · ' + o.text : '');
+    });
+  }catch(e){}
+}
+document.querySelectorAll('.step').forEach(function(b, j){ b.onclick = function(){ _uxJump(j); }; });
+$('uxPrev').onclick = function(){ _uxJump(_uxAt - 1); }; $('uxNext').onclick = function(){ _uxJump(_uxAt + 1); };
+/* το μήνυμα της καταχώρισης γράφεται και δίπλα στο κουμπί: η κορυφή είναι συνήθως εκτός οθόνης όταν το πατάς */
+$('btnSave').addEventListener('click', function(){ _uxSaid = true; }, true);
+['input','change','click'].forEach(function(ev){ document.addEventListener(ev, function(){ setTimeout(_uxStatus, 0); }); });
+_uxGo(0);
 
 /* TagoIO Bindings + Home button */
 if (window.TagoIO && window.TagoIO.ready){
