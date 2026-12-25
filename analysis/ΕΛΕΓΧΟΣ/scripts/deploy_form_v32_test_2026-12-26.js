@@ -1,13 +1,13 @@
 // SAG — DEPLOY PROBE · ΜΟΝΟ ΔΟΚΙΜΑΣΤΙΚΟ ΤΑΜΠΛΟ: νέα διάταξη φόρμας v32 (T-FORMUX-01) στο html_files/configuration_test.html. Η ζωντανή φόρμα configuration.html ΔΕΝ αγγίζεται.
-// Χωρίς scope = DRY RUN· {dry:false} = ανέβασμα. Πηγή: κλάδος preview/form-v32.
+// Χωρίς scope = DRY RUN· {dry:false} = ανέβασμα. Πηγή: main.
 const zlib = require("zlib"), crypto = require("crypto");
 const TOKEN = process.env.T_ANALYSIS_TOKEN, API = "https://api.us-e1.tago.io";
 const PUB = "https://api.tago.io/file/67934c48e8e573000ae5964b/";
-const RAW = "https://raw.githubusercontent.com/maccHeraklion/sag-macc/4bc944e8459b5a89d69fb7254ac20c84af72e25b/";
+const RAW = "https://raw.githubusercontent.com/maccHeraklion/sag-macc/8fba00f519c22f6a11d7c9cfcaf2c16b25164c4c/";
 let DRY = true;
 try { const s = JSON.parse(process.env.T_ANALYSIS_DATA || "null"), o = Array.isArray(s) ? s[0] : s; if (o && String(o.dry) === "false") DRY = false; } catch (e) { /* dry */ }
 const TASKS = [
-  { file: "html_files/configuration_test.html", ct: "text/html", path: "configuration.html", want: "37fc4dc4e4d676a269f4dd4423fd4da8f1a0182e081a3f5f3f12a058fcd7e576" },
+  { file: "html_files/configuration_test.html", ct: "text/html", path: "custom_html_files/configuration.html", want: "c123e63cdf9a1ff97a66003995aa15bc445cf413cacb33f899c7c75545244036" },
 ];
 const sha = (b) => crypto.createHash("sha256").update(b).digest("hex"), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function api(path, body) {

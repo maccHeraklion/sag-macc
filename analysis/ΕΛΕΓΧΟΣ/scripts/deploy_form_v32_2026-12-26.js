@@ -3,11 +3,11 @@
 const zlib = require("zlib"), crypto = require("crypto");
 const TOKEN = process.env.T_ANALYSIS_TOKEN, API = "https://api.us-e1.tago.io";
 const PUB = "https://api.tago.io/file/67934c48e8e573000ae5964b/";
-const RAW = "https://raw.githubusercontent.com/maccHeraklion/sag-macc/e8f1cc917e69b52ebe39c1b589c5f3f8c9326ed6/";
+const RAW = "https://raw.githubusercontent.com/maccHeraklion/sag-macc/8fba00f519c22f6a11d7c9cfcaf2c16b25164c4c/";
 let DRY = true;
 try { const s = JSON.parse(process.env.T_ANALYSIS_DATA || "null"), o = Array.isArray(s) ? s[0] : s; if (o && String(o.dry) === "false") DRY = false; } catch (e) { /* dry */ }
 const TASKS = [
-  { file: "html_files/configuration.html", ct: "text/html", path: "custom_html_files/configuration.html", want: "37fc4dc4e4d676a269f4dd4423fd4da8f1a0182e081a3f5f3f12a058fcd7e576", before: "cf40018ca6dea31682bfe806db4c8013c49d465fd8cd32a5b63243c5492c565c" },
+  { file: "html_files/configuration.html", ct: "text/html", path: "custom_html_files/configuration.html", want: "c123e63cdf9a1ff97a66003995aa15bc445cf413cacb33f899c7c75545244036", before: "cf40018ca6dea31682bfe806db4c8013c49d465fd8cd32a5b63243c5492c565c" },
   { file: "html_files/sag-changelog.json", ct: "application/json", path: "changelog/system_changelog.json", want: "e70b213f2c56b4d63e2256ca01cb9dae43ebfdeeb0a9451064ea9a9a987b5e24", before: "75efd0bfd9e97e4208e160295c6b8f91adeb8cd4f6df58aa1ce8366204c42bd2" },
 ];
 const sha = (b) => crypto.createHash("sha256").update(b).digest("hex"), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
