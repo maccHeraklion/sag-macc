@@ -102,12 +102,21 @@ CSS = '''
   .stack{ display:flex; flex-direction:column; gap:14px; }
   .btn.add{ margin-top:14px; width:100%; background:#f6faf8; border:1.5px dashed #b6cbc0; color:var(--accent); font-weight:650; }
   .linkbtn{ border:0; background:none; color:var(--accent); font:inherit; font-size:.88rem; font-weight:600; padding:8px 0 0; cursor:pointer; text-decoration:underline; }
-  .qs > .field{ display:grid; grid-template-columns:minmax(0,1fr) minmax(0,320px); grid-template-rows:auto auto 1fr; column-gap:36px; margin:0; padding:16px 0; border-top:1px solid #edf2ef; }
+  .qs > .field{ display:grid; grid-template-columns:minmax(0,1fr) minmax(0,300px); column-gap:24px; align-items:center; margin:0; padding:10px 0; border-top:1px solid #edf2ef; }
   .qs > .field:first-child{ border-top:0; }
   .qs > .field > label{ grid-column:1; min-height:0; margin:0; font-size:.97rem; color:var(--ink); font-weight:600; }
-  .qs > .field > .muted{ grid-column:1; font-size:.88rem !important; margin-top:4px !important; max-width:62ch; }
-  .qs > .field > input, .qs > .field > select, .qs > .field > .ctl{ grid-column:2; grid-row:1 / span 2; align-self:start; }
-  .qs > .field > .unitHint{ grid-column:2; grid-row:3; }
+  /* σύντομη σημείωση κάτω από τον τίτλο, στο ύψος του πεδίου· η μεγάλη επεξήγηση ανοίγει με «?» σε όλο το πλάτος */
+  .qs > .field > .muted{ grid-column:1; font-size:.86rem !important; margin-top:2px !important; line-height:1.35; }
+  .qs > .field > .muted + .muted{ grid-row:3; }
+  .qs > .field > .muted:empty{ display:none; }
+  .qs > .field > input, .qs > .field > select, .qs > .field > .ctl{ grid-column:2; grid-row:1 / span 2; }
+  .qs > .field:not(:has(> .muted:not(.help))) > input, .qs > .field:not(:has(> .muted:not(.help))) > select{ grid-row:1; }
+  .qs > .field > .unitHint{ grid-column:1 / -1; grid-row:5; }
+  .qs > .field > .muted.help{ grid-column:1 / -1; grid-row:4; font-size:.9rem !important; background:#f1f7f4; border-left:3px solid var(--accent); border-radius:0 8px 8px 0; padding:10px 14px; color:#33443b; line-height:1.5; margin-top:10px !important; }
+  .qs > .field > .muted.help[hidden]{ display:none; }
+  .q{ position:relative; display:inline-grid; place-items:center; width:22px; height:22px; margin-left:8px; padding:0; border-radius:50%; border:1px solid #b6cbc0; background:#fff; color:var(--accent); font-family:inherit; font-size:.82rem; font-weight:700; line-height:1; cursor:pointer; vertical-align:middle; }
+  .q::after{ content:''; position:absolute; inset:-11px; }
+  .q:hover, .q[aria-expanded=true]{ background:var(--accent); border-color:var(--accent); color:#fff; } .q:focus-visible{ outline:3px solid var(--ring); outline-offset:2px; }
   input[type=text], input[type=number], input[type=date], select{ font-size:1rem; min-height:44px; border-color:#cfdbd4; }
   .cropRow{ background:#fff; border-color:var(--line); }
   .cropGrid{ grid-template-columns:repeat(2,minmax(0,1fr)); }
@@ -125,8 +134,8 @@ CSS = '''
     .sheet{ padding:18px 16px 14px; border-radius:14px; min-height:0; }
   }
   @media (max-width:680px){
-    .qs > .field{ display:flex; flex-direction:column; gap:0; padding:14px 0; } .qs > .field > input, .qs > .field > select, .qs > .field > .ctl{ margin-top:9px; align-self:stretch; }
-    .qs > .field > .muted{ order:0; } .qs > .field > input, .qs > .field > select, .qs > .field > .ctl{ order:1; } .qs > .field > .unitHint{ order:2; }
+    .qs > .field{ display:flex; flex-direction:column; gap:0; padding:12px 0; align-items:stretch; } .qs > .field > input, .qs > .field > select, .qs > .field > .ctl{ margin-top:9px; align-self:stretch; }
+    .qs > .field > .muted.help{ order:0; } .qs > .field > input, .qs > .field > select, .qs > .field > .ctl{ order:1; } .qs > .field > .muted:not(.help), .qs > .field > .unitHint{ order:2; }
     .cropGrid, .periodRow{ grid-template-columns:minmax(0,1fr); } .cropRow{ padding:14px; } .cropExtra, .cropIrrigGrid{ grid-template-columns:minmax(0,1fr) !important; }
     .actions{ flex-wrap:wrap; } .actions .btn.ghost{ flex:1; } .actions .grow{ display:none; } .actions .save{ flex-basis:100%; } .actions [disabled]{ display:none; }
   }
@@ -160,6 +169,17 @@ function _uxStatus(){
     });
   }catch(e){}
 }
+/* επεξηγήσεις: όσες είναι σταθερές και μεγάλες κλείνουν πίσω από «?». Όσες έχουν id τις γράφει ο κώδικας ανάλογα με την επιλογή και μένουν ορατές. */
+document.querySelectorAll('.qs > .field').forEach(function(f, n){
+  var l = f.querySelector('label'); if (!l || f.querySelector('#coordinates')) return;
+  Array.prototype.filter.call(f.children, function(e){ return e.className === 'muted' && !e.id && e.textContent.replace(/\\s+/g, ' ').trim().length > 30; }).forEach(function(e, k){
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'q'; b.textContent = '?';
+    e.id = 'help_' + n + '_' + k; e.classList.add('help'); e.hidden = true;
+    b.setAttribute('aria-label', 'Επεξήγηση: ' + l.textContent.trim()); b.setAttribute('aria-expanded', 'false'); b.setAttribute('aria-controls', e.id);
+    b.onclick = function(ev){ ev.preventDefault(); e.hidden = !e.hidden; b.setAttribute('aria-expanded', String(!e.hidden)); };
+    l.appendChild(b);
+  });
+});
 document.querySelectorAll('.step').forEach(function(b, j){ b.onclick = function(){ _uxJump(j); }; });
 $('uxPrev').onclick = function(){ _uxJump(_uxAt - 1); }; $('uxNext').onclick = function(){ _uxJump(_uxAt + 1); };
 /* το μήνυμα της καταχώρισης γράφεται και δίπλα στο κουμπί: η κορυφή είναι συνήθως εκτός οθόνης όταν το πατάς */

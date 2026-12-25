@@ -14,9 +14,10 @@ function run(s) {
   }
   ok(s.includes("_uxOrder = ['" + SEC.join("','") + "']"), "σειρά ενοτήτων"); ok((s.match(/<section class="panel"/g) || []).length === 6, "έξι ενότητες");
   ok(n("btnSave") === 1 && n("saveMsg") === 1 && s.indexOf('id="saveMsg"') < s.indexOf('id="btnSave"'), "μήνυμα πάνω από το κουμπί"); ok(/_uxSaid = true/.test(s), "μήνυμα στην καταχώριση");
+  ok(s.includes("e.className === 'muted' && !e.id && ") && s.includes("e.hidden = !e.hidden"), "επεξηγήσεις με «?»: μόνο σταθερές, και ανοίγουν"); ok((s.match(/b\.type = 'button'; b\.className = 'q'/g) || []).length === 1, "το «?» δεν υποβάλλει φόρμα");
   return f;
 }
 const r = run(F); if (r.length) { console.log("ΑΠΟΤΥΧΙΑ\n  " + r.join("\n  ")); process.exit(1); } console.log("form_ux_check: ΟΚ");
-const M = [["χάθηκε πεδίο", 'id="soil_type"', 'id="soil_typ"'], ["διπλό πεδίο", 'id="water_quality"', 'id="water_quality" data-x id="area"'], ["λάθος ενότητα", 'id="p_hist"', 'id="p_hist2"'], ["μενού", 'data-step="zones"', 'data-step="zone"'], ["σειρά", "_uxOrder = ['field','crops'", "_uxOrder = ['crops','field'"], ["μήνυμα αποθήκευσης", 'id="saveMsg"', 'id="sMsg"'], ["σύνδεση κουμπιού", "_uxSaid = true", "_uxSaid = false"]];
+const M = [["χάθηκε πεδίο", 'id="soil_type"', 'id="soil_typ"'], ["διπλό πεδίο", 'id="water_quality"', 'id="water_quality" data-x id="area"'], ["λάθος ενότητα", 'id="p_hist"', 'id="p_hist2"'], ["μενού", 'data-step="zones"', 'data-step="zone"'], ["σειρά", "_uxOrder = ['field','crops'", "_uxOrder = ['crops','field'"], ["μήνυμα αποθήκευσης", 'id="saveMsg"', 'id="sMsg"'], ["κρύβει σημειώσεις που γράφει ο κώδικας", "=== 'muted' && !e.id && ", "=== 'muted' && "], ["το «?» δεν ανοίγει", "e.hidden = !e.hidden", "e.hidden = true"], ["σύνδεση κουμπιού", "_uxSaid = true", "_uxSaid = false"]];
 let k = 0; for (const [n, a, b] of M) { if (!F.includes(a)) { console.log("  ΔΕΝ ΕΦΑΡΜΟΣΤΗΚΕ " + n); continue; } if (run(F.replace(a, () => b)).length) k++; else console.log("  ΕΠΕΖΗΣΕ " + n); }
 console.log(`ΜΕΤΑΛΛΑΞΕΙΣ ${k}/${M.length}`); process.exit(k === M.length ? 0 : 1);
