@@ -1547,7 +1547,7 @@ function makeCropRow(crop, idx){
   if (rowSp)   rowSp.value   = (crop.irrig_row_spacing_m ?? '');
   if (emitLph) emitLph.value = (crop.irrig_emitter_lph ?? '');
   [emitSp, rowSp, emitLph].forEach(function(el){
-    if (el) el.addEventListener('input', function(){ state.dirty = true; });
+    if (el) el.addEventListener('input', function(){ state.dirty = true; _sagCropUnitRules(row).forEach(_sagUnitGuard); });
   });
   /* Τα πεδία εμφανίζονται ΜΟΝΟ σε στάγδην: το μοντέλο βολβού δεν ισχύει για
      εκτοξευτήρες ή κατάκλυση, οπότε η ερώτηση θα ήταν παραπλανητική. */
@@ -2595,10 +2595,27 @@ function _sagUnitGuard(rule){
   };
   box.appendChild(t); box.appendChild(b);
 }
-function _sagUnitGuardAll(){ _SAG_UNIT_RULES.forEach(_sagUnitGuard); }
+/* v30 · T-CROPDRIP-01: οι ίδιοι κανόνες αποστάσεων για τα πεδία ΤΗΣ ΚΑΛΛΙΕΡΓΕΙΑΣ (μόνο σε στάγδην, όπου τα διαβάζει ο πυρήνας). */
+var _sagCropUnitSeq = 0;
+function _sagCropUnitRules(row){
+  var sys = $('irrigation_system');
+  if (!sys || sys.value !== 'dripIrrigation') return [];
+  var rows = [...document.querySelectorAll('#cropsList .cropRow')], out = [];
+  (row ? [row] : rows).forEach(function(r){
+    var n = rows.indexOf(r) + 1;
+    [['.crop_emit_sp', 'irrig_emitter_spacing_m'], ['.crop_row_sp', 'irrig_row_spacing_m']].forEach(function(p){
+      var e = r.querySelector(p[0]), base = _SAG_UNIT_RULES.find(function(x){ return x.id === p[1]; });
+      if (!e || !base) return;
+      if (!e.id) e.id = 'cropUnit' + (++_sagCropUnitSeq);
+      out.push(Object.assign({}, base, { id: e.id, label: base.label + (n > 0 ? ' της καλλιέργειας #' + n : '') }));
+    });
+  });
+  return out;
+}
+function _sagUnitGuardAll(){ _SAG_UNIT_RULES.concat(_sagCropUnitRules()).forEach(_sagUnitGuard); }
 function _sagUnitMsgs(){
   var out = [];
-  _SAG_UNIT_RULES.forEach(function(rule){
+  _SAG_UNIT_RULES.concat(_sagCropUnitRules()).forEach(function(rule){
     var r = _sagUnitCheck(rule);
     if (r && !rule.fix) out.push('Το πεδίο <b>' + rule.label + '</b> έχει <b>' + _sagFmtNum(r.v) + '</b> — ' + rule.why + '. ' + rule.cons);
     else if (r) out.push('Το πεδίο <b>' + rule.label + '</b> έχει <b>' + _sagFmtNum(r.v) + '</b> — ' + rule.why
@@ -2773,6 +2790,10 @@ function applyIncoming(buckets, formLocked){
           /* Κ1: χωρίς αυτά, τα πεδία ζώνης εμφανίζονταν κενά και σβήνονταν στο επόμενο save */
           area_m2: c.area_m2 ?? '',
           plants: c.plants ?? '',
+          /* v30 · T-CROPDRIP-01: χωρίς αυτά οι τρεις τιμές εμφανίζονταν κενές και σβήνονταν στην επόμενη αποθήκευση */
+          irrig_emitter_spacing_m: c.irrig_emitter_spacing_m ?? '',
+          irrig_row_spacing_m: c.irrig_row_spacing_m ?? '',
+          irrig_emitter_lph: c.irrig_emitter_lph ?? '',
           /* A-SPRAY-OUT: ο ψεκασμός δηλώνεται από το ταμπλό */
         }));
       }
@@ -2783,6 +2804,7 @@ function applyIncoming(buckets, formLocked){
         else if (conf.soil_type!=null) $('soil_type').value = SOIL_GROUP_DEFAULT[conf.soil_type]
                                                           || (SOIL_TEXTURES[conf.soil_type] ? conf.soil_type : '');
         if (conf.irrigation_system!=null) $('irrigation_system').value = conf.irrigation_system;
+        document.querySelectorAll('#cropsList .cropRow').forEach(function(r){ if (r._syncCropIrrig) r._syncCropIrrig(); });   /* v30 · T-CROPDRIP-01 */
         if (conf.water_quality!=null) $('water_quality').value = conf.water_quality;
         if (conf.covered_cultivation!=null) $('covered_cultivation').value = String(conf.covered_cultivation) === 'true' ? 'true' : 'false';
         $('has_water_meter').value = String(conf.has_water_meter) === 'true' ? 'true' : 'false';   /* v20 · T-METER-FORM-01: κενό = Όχι */
@@ -3092,6 +3114,13 @@ $('btnSave').onclick = function(){
   })();
   /* γύρος 4: μισοσυμπληρωμένη σειρά καλλιέργειας (χωρίς είδος) — ο πυρήνας
      θα την αγνοήσει σιωπηλά· ο παραγωγός πρέπει να το δει ΤΩΡΑ. */
+  [...document.querySelectorAll('#cropsList .cropRow')].forEach(function(r, i){   /* v30 · T-CROPDRIP-01 */
+    [['.crop_emit_sp', 'απόσταση σταλακτήρων'], ['.crop_row_sp', 'απόσταση γραμμών'], ['.crop_emit_lph', 'παροχή σταλακτήρα']].forEach(function(p){
+      var e = r.querySelector(p[0]);
+      if (e && String(e.value).trim() !== '' && numOrNull(e.value) === null)
+        msgs.push('Στην καλλιέργεια #' + (i+1) + ' η τιμή στο πεδίο <b>' + p[1] + '</b> δεν είναι έγκυρος αριθμός — θα αποθηκευτεί ΚΕΝΟ.');
+    });
+  });
   readCropsFromUI().forEach(function(c, i){
     if (!c.cultivation_type){
       msgs.push('Η καλλιέργεια #' + (i+1) + ' δεν έχει <b>είδος</b> — θα αγνοηθεί από τους υπολογισμούς.');
@@ -3155,12 +3184,17 @@ $('btnSave').onclick = function(){
   (function(){
     var WIDE = ['olive','citrusFruits','pomeFruits','stoneFruits','nutCrops','vineCrops',
                 'subTropicalFruits','specialtyMediterranean'];
-    var gens = [...document.querySelectorAll('#cropsList .cropRow .crop_gen')].map(function(x){ return x.value; });
-    if (!gens.some(function(g){ return WIDE.indexOf(g) >= 0; })) return;
+    var wide = [...document.querySelectorAll('#cropsList .cropRow')].filter(function(r){
+      var g = r.querySelector('.crop_gen'); return g && WIDE.indexOf(g.value) >= 0; });
+    if (!wide.length) return;
     var lph = numOrNull($('irrig_emitter_lph') && $('irrig_emitter_lph').value);
     var es  = numOrNull($('irrig_emitter_spacing_m') && $('irrig_emitter_spacing_m').value);
     var rs  = numOrNull($('irrig_row_spacing_m') && $('irrig_row_spacing_m').value);
-    if (!(lph > 0 && es > 0 && rs > 0)){
+    /* v30 · T-CROPDRIP-01: κενό πεδίο καλλιέργειας = ισχύει του αγρού, όπως στον πυρήνα */
+    var own = function(r, c){ var e = r.querySelector(c), v = e ? numOrNull(e.value) : null; return v > 0 ? v : null; };
+    var missing = wide.some(function(r){
+      return !((own(r, '.crop_emit_lph') || lph) > 0 && (own(r, '.crop_emit_sp') || es) > 0 && (own(r, '.crop_row_sp') || rs) > 0); });
+    if (missing){
       msgs.push('Δεντρώδης/αμπελουργική καλλιέργεια <b>χωρίς στοιχεία σταλακτών</b> '
         + '(παροχή, απόσταση σταλακτών, απόσταση γραμμών) — χωρίς αυτά το σύστημα '
         + '<b>δεν θα δείχνει διάρκεια ποτίσματος</b>: η προεπιλογή είναι για πυκνό '
