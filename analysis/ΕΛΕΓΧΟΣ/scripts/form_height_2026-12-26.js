@@ -29,9 +29,13 @@ const rest = (d) => JSON.stringify(srt({ l: d.label, t: d.tabs, g: d.tags, v: d.
       if (h === to) { C.already++; console.log(`HT|ΗΔΗ|${t}|${h}`); continue; }
       if (DRY) { C.ok++; console.log(`HT|ΘΑ ΑΛΛΑΞΕΙ|${t}|${h}→${to}|widgets=${A.length}`); continue; }
       const N = A.map((x) => (x === c[0] ? { ...x, height: to } : x)); await api("/dashboard/" + id, { arrangement: N });
-      const e = await api("/dashboard/" + id);
-      if (key(e.arrangement || []) !== key(N) || rest(e) !== rest(d)) { await api("/dashboard/" + id, { arrangement: A }); C.bad++; console.log(`HT|ΔΙΑΦΟΡΑ → ΕΠΑΝΑΦΟΡΑ|${t}`); break; }
-      C.ok++; console.log(`HT|OK|${t}|${h}→${to}|widgets=${A.length}`);
+      // Το TagoIO επιστρέφει για λίγο την παλιά εικόνα μετά την εγγραφή (26/12: KEK, ΕΠΑΛ) — περιμένουμε έως ~30 s πριν το πούμε διαφορά.
+      let e, n = 0, good = false; for (; n < 8 && !good; n++) { if (n) await new Promise((z) => setTimeout(z, 4000)); e = await api("/dashboard/" + id); good = key(e.arrangement || []) === key(N) && rest(e) === rest(d); }
+      if (!good) {
+        const same = key(e.arrangement || []) === key(A); await api("/dashboard/" + id, { arrangement: A }); C.bad++;
+        console.log(`HT|ΔΙΑΦΟΡΑ → ΕΠΑΝΑΦΟΡΑ|${t}|${same ? "μένει η παλιά διάταξη" : rest(e) !== rest(d) ? "αλλαγή εκτός διάταξης" : "άλλη διάταξη"}`); break;
+      }
+      C.ok++; console.log(`HT|OK|${t}|${h}→${to}|widgets=${A.length}|αναγνώσεις=${n}`);
     } catch (e) { C.bad++; console.log(`HT|ERR|${t}|${e.message}`); if (!DRY) break; }
   }
   console.log(`HT|ΣΥΝΟΛΟ|εντάξει=${C.ok} ήδη=${C.already} πρόβλημα=${C.bad}`);
