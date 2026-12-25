@@ -15,6 +15,7 @@
 //
 // ΡΥΘΜΙΣΕΙΣ (μεταβλητές περιβάλλοντος): METNO_USER_AGENT (χωρίς αυτό ΔΕΝ τρέχει) · METNO_UNTIL (ISO ημέρα UTC· χωρίς αυτή ή μετά
 //   από αυτή ΔΕΝ τρέχει, ώστε η δοκιμή να σταματά μόνη της).
+// ΔΟΚΙΜΗ: scope {"dry": true} = διαβάζει και ζητά κανονικά, δείχνει δείγμα ΧΩΡΙΣ θέση ή κωδικό, ΔΕΝ γράφει τίποτα.
 //
 // ΚΟΣΤΟΣ ανά εκτέλεση, για Ν σταθμούς: Ν αναγνώσεις (μία πρόγνωση ανά αγρό) + 1 έλεγχος + 2 λίστες συσκευών · Ν εγγραφές · Ν αιτήματα MET.
 "use strict";
@@ -60,6 +61,7 @@ function metUrl(lat, lon, alt) {
   if (typeof alt === "number" && Number.isFinite(alt)) u += "&altitude=" + Math.round(alt);
   return u;
 }
+const isDry = (env) => { try { const s = JSON.parse(env.T_ANALYSIS_DATA || "null"), o = Array.isArray(s) ? s[0] : s; return !!o && String(o.dry) === "true"; } catch (_) { return false; } };
 /** null = επιτρέπεται να τρέξει· αλλιώς ο λόγος που δεν τρέχει. */
 function blocked(env, nowMs) {
   const ua = String(env.METNO_USER_AGENT || "").trim();
@@ -100,7 +102,7 @@ async function metGet(url, ua) {
 }
 async function run(env, nowMs, log = console.log, gap = MET_GAP_MS) {
   const why = blocked(env, nowMs); if (why) { log("ΔΕΝ ΕΤΡΕΞΕ|" + why); return { wrote: 0, why }; }
-  const token = env.T_ANALYSIS_TOKEN, ua = String(env.METNO_USER_AGENT).trim();
+  const token = env.T_ANALYSIS_TOKEN, ua = String(env.METNO_USER_AGENT).trim(), dry = isDry(env);
   const prev = ((await tago(token, `/device/${OVERSEER}/data?variables[]=${VAR}&qty=1`)) || [])[0];
   if (prev && nowMs - Date.parse(prev.time) < MIN_GAP_H * H) { log("ΠΑΡΑΛΕΙΨΗ|υπάρχει συλλογή νεότερη από " + MIN_GAP_H + " ώρες"); return { wrote: 0, why: "gap" }; }
   const F = "&amount=200&fields[]=id&fields[]=tags";
@@ -117,16 +119,18 @@ async function run(env, nowMs, log = console.log, gap = MET_GAP_MS) {
       if (!om || !url) { no("ελλιπής πρόγνωση ή θέση"); continue; }
       if (met) await sleep(gap);
       met++;
-      const mn = alignMet(await metGet(url, ua), t0);
+      const mj = await metGet(url, ua), mn = alignMet(mj, t0), up = Date.parse(mj && mj.properties && mj.properties.meta && mj.properties.meta.updated_at);
       if (!mn || filled(mn.T) < HOURS - 1) { no("ελλιπής απάντηση MET"); continue; }
       out.push({ variable: VAR, value: 1, time: new Date(nowMs).toISOString(), group: String(nowMs),
-        metadata: { st: w.st, t0: new Date(t0).toISOString(), om_at: new Date(fc.time).toISOString(), om, mn, src: "Open-Meteo.com · Data from MET Norway (CC BY 4.0)", ver: VER } });
+        metadata: { st: w.st, t0: new Date(t0).toISOString(), om_at: new Date(fc.time).toISOString(), mn_at: Number.isFinite(up) ? new Date(up).toISOString() : null, om, mn, src: "Open-Meteo.com · Data from MET Norway (CC BY 4.0)", ver: VER } });
     } catch (e) { if (e instanceof StopAll) { log("ΔΙΑΚΟΠΗ|" + e.message); no("διακοπή MET"); break; } no(String(e.message).slice(0, 60)); }
   }
-  for (let i = 0; i < out.length; i += 10) await tago(token, `/device/${OVERSEER}/data`, { method: "POST", body: JSON.stringify(out.slice(i, i + 10)) });
-  log(`ΓΡΑΦΤΗΚΕ|σταθμοί σε αγρό=${work.length}|εγγραφές=${out.length}|αιτήματα MET=${met}|δεν γράφτηκαν=${JSON.stringify(bad)}`);
+  if (dry) {
+    for (const x of out.slice(0, 2)) log(`ΔΕΙΓΜΑ|t0=${x.metadata.t0}|om_at=${x.metadata.om_at}|mn_at=${x.metadata.mn_at}|συμπληρωμένες ώρες (T,RH,P,W) OM=${["T", "RH", "P", "W"].map((k) => filled(x.metadata.om[k]))} MET=${["T", "RH", "P", "W"].map((k) => filled(x.metadata.mn[k]))}|T OM=${x.metadata.om.T.slice(0, 4)} MET=${x.metadata.mn.T.slice(0, 4)}|bytes=${JSON.stringify(x).length}`);
+  } else for (let i = 0; i < out.length; i += 10) await tago(token, `/device/${OVERSEER}/data`, { method: "POST", body: JSON.stringify(out.slice(i, i + 10)) });
+  log(`${dry ? "ΔΟΚΙΜΗ ΧΩΡΙΣ ΕΓΓΡΑΦΗ" : "ΓΡΑΦΤΗΚΕ"}|σταθμοί σε αγρό=${work.length}|εγγραφές=${out.length}|αιτήματα MET=${met}|δεν γράφτηκαν=${JSON.stringify(bad)}`);
   log(`[T-READMETER] αναγνώσεις: ${_RM.recs} εγγραφές σε ${_RM.calls} κλήσεις`);
-  return { wrote: out.length, met, bad };
+  return { wrote: dry ? 0 : out.length, met, bad };
 }
 if (typeof module !== "undefined" && module.exports) module.exports = { alignOpenMeteo, alignMet, metUrl, blocked, pairs, firstHour, run, HOURS, VAR, OVERSEER };
 if (typeof process !== "undefined" && process.env && process.env.T_ANALYSIS_TOKEN) run(process.env, Date.now()).catch((e) => console.log("ΣΦΑΛΜΑ|" + ((e && e.message) || e)));

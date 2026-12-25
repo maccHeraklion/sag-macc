@@ -9,7 +9,7 @@ function load(src, fetch) {
   vm.runInNewContext(src, { module: m, exports: m.exports, console: { log() {} }, process: { env: {} }, fetch, setTimeout: (f) => { f(); }, AbortSignal: { timeout: () => null }, Map, Date, JSON, Math, Number, Object, Array, String, Error });
   return m.exports;
 }
-const metJson = { properties: { meta: { units: { wind_speed: "m/s" } }, timeseries: Array.from({ length: 66 }, (_, k) => ({ time: iso(T0 + (k - 1) * H), data: {
+const metJson = { properties: { meta: { updated_at: "2027-01-10T19:15:45Z", units: { wind_speed: "m/s" } }, timeseries: Array.from({ length: 66 }, (_, k) => ({ time: iso(T0 + (k - 1) * H), data: {
   instant: { details: { air_temperature: k, relative_humidity: 50, wind_speed: 4 } }, next_1_hours: { details: { precipitation_amount: k === 2 ? 3 : 0 } }, next_6_hours: { details: { precipitation_amount: 99 } } } })) } };
 const omMd = { lat: 35.123456, lon: 25.987654, elevation: 211.6, hourly_units: { wind_speed_10m: "m/s" }, hourly_epoch: Array.from({ length: 72 }, (_, k) => (T0 - H) / 1000 + k * 3600),
   hourly: { temperature_2m: Array.from({ length: 72 }, (_, k) => k), relative_humidity_2m: Array(72).fill(60), precipitation: Array.from({ length: 72 }, (_, k) => (k === 3 ? 3 : 0)), wind_speed_10m: Array(72).fill(2) } };
@@ -49,7 +49,11 @@ async function suite(src, only) {
   const body = JSON.stringify(A.n.post);
   t("χωρίς θέση και ονόματα στην εγγραφή", !/35\.1|25\.9|Πελάτη|"lat"|coordinates/.test(body));
   t("μόνο η μεταβλητή metno_shadow", A.n.post[0][1].every((x) => x.variable === "metno_shadow"));
+  t("ώρα έκδοσης και των δύο προγνώσεων", A.n.post[0][1].every((x) => x.metadata.mn_at === "2027-01-10T19:15:45.000Z" && x.metadata.om_at));
   t("εγγραφή κάτω από 4 KB", A.n.post[0][1].every((x) => Buffer.byteLength(JSON.stringify(x.metadata)) < 4000));
+  const D = await go({ ...ENV, T_ANALYSIS_DATA: '{"dry":true}' }, {}); t("δοκιμή: ζητά κανονικά αλλά δεν γράφει", D.n.post.length === 0 && D.n.met.length === 2 && D.r.wrote === 0);
+  t("κανονική εκτέλεση με κενό scope γράφει", (await go({ ...ENV, T_ANALYSIS_DATA: "[]" }, {})).n.post.length === 1);
+  t("δεκτό User-Agent με ιστοσελίδα", c.blocked({ ...ENV, METNO_USER_AGENT: "SAG-forecast-shadow/1.0 https://www.macc.gr" }, NOW) === null);
   for (const [n, e] of [["χωρίς User-Agent", { ...ENV, METNO_USER_AGENT: "" }], ["User-Agent χωρίς επικοινωνία", { ...ENV, METNO_USER_AGENT: "app/1.0 test" }], ["χωρίς λήξη", { ...ENV, METNO_UNTIL: "" }], ["μετά τη λήξη", { ...ENV, METNO_UNTIL: "2027-01-09" }]]) { const x = await go(e, {}); t(n + " δεν τρέχει", x.n.met.length === 0 && x.n.post.length === 0); }
   const g = await go(ENV, { prev: 3 }); t("δεύτερη εκτέλεση την ίδια ημέρα παραλείπεται", g.n.met.length === 0 && g.n.post.length === 0);
   for (const s of [429, 403]) { const x = await go(ENV, { met: s }); t("MET " + s + " → ένα αίτημα και διακοπή", x.n.met.length === 1 && x.n.post.length === 0); }
@@ -95,7 +99,7 @@ async function suite(src, only) {
 }
 const base = await suite(SRC);
 if (base.length) { console.log("ΑΠΟΤΥΧΙΑ:\n - " + base.join("\n - ")); process.exit(1); }
-const M = [["c", "t0 + (i - 1) * H", "t0 + i * H"], ["c", "d.next_1_hours && d.next_1_hours.details ? r1(d.next_1_hours", "d.next_6_hours && d.next_6_hours.details ? r1(d.next_6_hours"], ["c", "la.toFixed(2)", "la.toFixed(4)"], ["c", "windOk ? pick(h.wind_speed_10m) : pick(null)", "pick(h.wind_speed_10m)"], ["c", 'tagOf(s, "storage") !== "yes" && ', ""], ["c", "if (nowMs > until)", "if (false)"], ["c", "r.status === 403 || r.status === 429", "false"], ["c", "nowMs - Date.parse(prev.time) < MIN_GAP_H * H", "false"], ["c", "<= MAX_OM_AGE_H * H", "<= 1e15"], ["c", "metadata: { st: w.st,", "metadata: { lat: md.lat, st: w.st,"], ["c", "HOURS = 51", "HOURS = 49"],
+const M = [["c", "t0 + (i - 1) * H", "t0 + i * H"], ["c", "d.next_1_hours && d.next_1_hours.details ? r1(d.next_1_hours", "d.next_6_hours && d.next_6_hours.details ? r1(d.next_6_hours"], ["c", "la.toFixed(2)", "la.toFixed(4)"], ["c", "windOk ? pick(h.wind_speed_10m) : pick(null)", "pick(h.wind_speed_10m)"], ["c", 'tagOf(s, "storage") !== "yes" && ', ""], ["c", "if (nowMs > until)", "if (false)"], ["c", "r.status === 403 || r.status === 429", "false"], ["c", "nowMs - Date.parse(prev.time) < MIN_GAP_H * H", "false"], ["c", "<= MAX_OM_AGE_H * H", "<= 1e15"], ["c", "metadata: { st: w.st,", "metadata: { lat: md.lat, st: w.st,"], ["c", "HOURS = 51", "HOURS = 49"], ["c", "if (dry) {", "if (false) {"], ["c", "Number.isFinite(up) ? new Date(up).toISOString() : null", "null"],
   ["e", "+ q * H - t0", "+ (q - 1) * H - t0"], ["e", "W10TO2 = 0.748", "W10TO2 = 1"], ["e", "cov < 0.8", "false"], ["e", "b.days < MIN_DAYS", "false"], ["e", "i < 24 ? 0 : 1", "0"], ["e", "g >= 24 && g < 36", "g >= 24"], ["e", "b.hi <= margin", "true"], ["e", "&& om >= 20 && mn >= 20", "&& om >= 20"], ["e", "Math.abs(x.mn) - Math.abs(x.om)", "Math.abs(x.om) - Math.abs(x.mn)"]];
 let dead = 0; const res = M.map(async ([k, a, z]) => { if (SRC[k].split(a).length !== 2) { console.log("ΜΕΤΑΛΛΑΞΗ ΑΣΥΝΔΕΤΗ: " + a); process.exit(1); } let f; try { f = await suite({ ...SRC, [k]: SRC[k].replace(a, () => z) }, k); } catch (_) { f = ["x"]; } if (f.length) dead++; else console.log("ΕΠΕΖΗΣΕ: " + a); }); await Promise.all(res);
 console.log(`ΟΚ metno_shadow · μεταλλάξεις ${dead}/${M.length}`); process.exit(dead === M.length ? 0 : 1);
