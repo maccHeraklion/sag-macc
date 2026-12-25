@@ -15,8 +15,11 @@ const ADD = "(conditionsOk ? parseFloat((prevCount + _sagTickHours()).toFixed(1)
 function variant(v) {
   if (v === "15") return src0;
   if (v === "10") { let s = sub(src0, "const _SAG_LWS_WET        = 15;", "const _SAG_LWS_WET        = 10;"); return sub(s, "weight: _sagClamp01((lm - 10) / 40), source: 'sensor'", "weight: _sagClamp01((lm - 5) / 40), source: 'sensor'"); }
-  let s = sub(src0, "function _sagLeafWetness(o) {", "function _sagLeafWetness(o) {\n  const r = _sagLeafWetness0(o); const x = (o && o.leafMoisture !== null && o.leafMoisture !== undefined && o.leafMoisture !== '') ? Number(o.leafMoisture) : NaN;\n"
-    + "  if (!r.wet && x > 10 && x <= 15) { const b = (x - 10) / 5; return " + (v === "A" ? "{ wet: true, weight: 0.125 * b, source: 'sensor', confidence: 'LOW', lm: r.lm, band: b }" : "Object.assign({}, r, { band: b })") + "; }\n  return r;\n}\nfunction _sagLeafWetness0(o) {");
+  // Διόρθωση 25/12: μόνο η ΚΥΡΙΑ κρίση υγρού φύλλου περνά από το περιτύλιγμα. Στην πρώτη εκδοχή το περιτύλιγμα έπιανε και τον
+  // έλεγχο διαφωνίας αισθητήρα–αέρα (T-LEAF-DISAGREE-01) και τον απενεργοποιούσε, άρα η Α έδινε παραπάνω αλλαγή από την πραγματική.
+  let s = sub(src0, "function _sagLeafWetness(o) {", "function _sagLeafWetnessA(o) {\n  const r = _sagLeafWetness(o); const x = (o && o.leafMoisture !== null && o.leafMoisture !== undefined && o.leafMoisture !== '') ? Number(o.leafMoisture) : NaN;\n"
+    + "  if (!r.wet && x > 10 && x <= 15) { const b = (x - 10) / 5; return " + (v === "A" ? "{ wet: true, weight: 0.125 * b, source: 'sensor', confidence: 'LOW', lm: r.lm, band: b }" : "Object.assign({}, r, { band: b })") + "; }\n  return r;\n}\nfunction _sagLeafWetness(o) {");
+  s = sub(s, "const _lws = _sagLeafWetness({", "const _lws = _sagLeafWetnessA({");
   s = sub(s, "const leafIsWet = _lws.wet;", "const leafIsWet = _lws.wet; const __band = (typeof _lws.band === 'number') ? _lws.band : null;");
   if (v === "A") return sub(s, ADD, "(conditionsOk ? parseFloat((prevCount + _sagTickHours() * (__band === null ? 1 : __band)).toFixed(2)) : 0);");
   return sub(s, ADD, "(conditionsOk ? parseFloat((prevCount + _sagTickHours()).toFixed(1)) : ((__band !== null && needsWet && tempOk && !rainInhibit && _inSeason) ? prevCount : 0));");
