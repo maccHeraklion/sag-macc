@@ -162,6 +162,8 @@ function _uxStatus(){
 }
 document.querySelectorAll('.step').forEach(function(b, j){ b.onclick = function(){ _uxJump(j); }; });
 $('uxPrev').onclick = function(){ _uxJump(_uxAt - 1); }; $('uxNext').onclick = function(){ _uxJump(_uxAt + 1); };
+/* το μήνυμα της καταχώρισης γράφεται και δίπλα στο κουμπί: η κορυφή είναι συνήθως εκτός οθόνης όταν το πατάς */
+$('btnSave').addEventListener('click', function(){ _uxSaid = true; }, true);
 ['input','change','click'].forEach(function(ev){ document.addEventListener(ev, function(){ setTimeout(_uxStatus, 0); }); });
 _uxGo(0);
 
@@ -185,4 +187,8 @@ rep("  L.control.layers(state.baseLayers, state.overlayLayers", """  /* v32: ω�
 rep("dh.textContent = 'Ή δηλώστε τα φυτά ανά καλλιέργεια, στην ενότητα «Καλλιέργειες».'", "dh.textContent = ''")
 # το παράθυρο επιβεβαίωσης χωρά και σε σύντομη ενότητα
 rep("card.style.marginTop = modalTop(anchor) + 'px';", "card.style.marginTop = Math.max(12, Math.min(modalTop(anchor), h - card.offsetHeight - 16)) + 'px';   /* v32 · T-FORMUX-01 */")
+rep("function showBanner(msg, kind='warn'){", "var _uxSaid = false;   /* v32: true αφού πατηθεί «Καταχώριση» */\nfunction showBanner(msg, kind='warn'){\n  if (_uxSaid && $('saveMsg')){ $('saveMsg').textContent = msg; $('saveMsg').className = 'savemsg ' + (kind==='info'?'info':'warn'); $('saveMsg').hidden = false; }")
+rep("function hideBanner(){ ", "function hideBanner(){ if ($('saveMsg')) $('saveMsg').hidden = true; ")
+rep('<footer class="actions">', '<div id="saveMsg" class="savemsg" role="status" hidden></div>\n      <footer class="actions">')
+rep('</style>', '.savemsg{margin-top:16px;padding:12px 14px;border-radius:10px;border:1px solid;font-weight:600;line-height:1.45}.savemsg[hidden]{display:none}.savemsg.warn{background:#fff1ec;border-color:#f3c9bb;color:#8a1c12}.savemsg.info{background:#eaf4ee;border-color:#bfdccb;color:#14532d}\n</style>')
 open(sys.argv[2], 'w', encoding='utf-8', newline='').write(out); print('OK', len(out.encode()), 'πεδία', len(re.findall(r'<(?:input|select)\b', new)), 'από', len(re.findall(r'<(?:input|select)\b', re.sub(r'<!--.*?-->', '', old, flags=re.S))))

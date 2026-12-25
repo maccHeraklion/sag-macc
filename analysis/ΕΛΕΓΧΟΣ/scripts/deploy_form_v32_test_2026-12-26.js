@@ -3,11 +3,11 @@
 const zlib = require("zlib"), crypto = require("crypto");
 const TOKEN = process.env.T_ANALYSIS_TOKEN, API = "https://api.us-e1.tago.io";
 const PUB = "https://api.tago.io/file/67934c48e8e573000ae5964b/";
-const RAW = "https://raw.githubusercontent.com/maccHeraklion/sag-macc/e9cef33c02c0ab76a2f758a728dbfb793f43b89e/";
+const RAW = "https://raw.githubusercontent.com/maccHeraklion/sag-macc/4bc944e8459b5a89d69fb7254ac20c84af72e25b/";
 let DRY = true;
 try { const s = JSON.parse(process.env.T_ANALYSIS_DATA || "null"), o = Array.isArray(s) ? s[0] : s; if (o && String(o.dry) === "false") DRY = false; } catch (e) { /* dry */ }
 const TASKS = [
-  { file: "html_files/configuration_test.html", ct: "text/html", path: "configuration.html", want: "f0263422d2dec24e8f8a5d581720dc2583d5878d9c44431b7e7943ff94b4abba" },
+  { file: "html_files/configuration_test.html", ct: "text/html", path: "configuration.html", want: "37fc4dc4e4d676a269f4dd4423fd4da8f1a0182e081a3f5f3f12a058fcd7e576" },
 ];
 const sha = (b) => crypto.createHash("sha256").update(b).digest("hex"), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function api(path, body) {
