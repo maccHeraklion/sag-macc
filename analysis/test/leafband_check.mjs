@@ -16,7 +16,7 @@ const req = createRequire(KPATH);
 function load(core) {
   const shim = (m) => (m === "@tago-io/sdk" ? req("./test/sdk-mock.js") : req(m));
   const tail = "\nreturn { calculate_InfectionHours, calculate_FIR, getPathogenMessages, _sagPathogenCases, SAG_KERNEL_VERSION, PATHOGEN_PROFILE,"
-    + " LB: (typeof _SAG_LB !== 'undefined') ? { C: _SAG_LB, parse: _sagLeafBandParse, frac: _sagLeafBandFrac, next: _sagLeafBandNext, ew: _sagLeafBandEw } : null,"
+    + " LB: (typeof _SAG_LB !== 'undefined') ? { C: _SAG_LB, parse: _sagLeafBandParse, frac: _sagLeafBandFrac, next: _sagLeafBandNext, ew: _sagLeafBandEw, ring: (typeof _sagLeafBandRing !== 'undefined') ? _sagLeafBandRing : null } : null,"
     + " setTick: (v) => { try { _SAG_TICK_MIN = v; } catch (e) {} }, setCovered: (v) => { try { _SAG_COVERED_ACTIVE = !!v; } catch (e) {} } };";
   return new Function("require", "module", "exports", "process", "console", "__dirname", "__filename", core + tail)(
     shim, { exports: {} }, {}, { env: { RPERTICH_TEST_MODE: "true" }, exit() {}, on() {} }, { log() {}, warn() {}, error() {} }, path.dirname(KPATH), KPATH);
@@ -80,7 +80,7 @@ console.log("Α · η αλλαγή είναι μόνο προσθήκες");
   const b = BASE.split("\n"), p = PREP.split("\n"); let j = 0; const miss = [];
   for (const line of b) { let k = j; while (k < p.length && p[k] !== line) k++; if (k < p.length) j = k + 1; else miss.push(line); }
   ok(miss.length === 1 && miss[0].startsWith("const SAG_KERNEL_VERSION = 'v50.203"), "Α1 λείπει από τη βάση μόνο η γραμμή έκδοσης", "λείπουν " + miss.length);
-  ok(p.length - b.length === 71, "Α2 71 γραμμές παραπάνω", String(p.length - b.length));
+  ok(p.length - b.length === 89, "Α2 89 γραμμές παραπάνω", String(p.length - b.length));
   ok(PRAW.toString("utf8").split("\r\n").length === p.length && !PRAW.toString("utf8").replace(/\r\n/g, "").includes("\n") && !PRAW.slice(0, 3).equals(Buffer.from([0xef, 0xbb, 0xbf])), "Α3 καθαρό CRLF χωρίς BOM");
   ok(/const _SAG_LWS_WET        = 15;/.test(PREP), "Α4 το όριο υγρού φύλλου μένει 15");
   ok(PREP.split(VAR).length - 1 === 3, "Α5 το όνομα του δείκτη εμφανίζεται 3 φορές (σχόλια και σταθερά)", String(PREP.split(VAR).length - 1));
@@ -123,6 +123,14 @@ function rules(L, tag = "") {
   t(L.ew({ o: U(9, 19), n: "2026-12-09" }, x(11, 2, 30, 30)).on === 0, "Κ22 επεισόδιο παλαιότερο από 18 ώρες δεν ξανασημαίνει");
   t(L.ew({ o: U(9, 19), n: "2026-12-09" }, x(10, 20, 60, 30)).o === U(10, 20), "Κ23 νέα απότομη άνοδος μετά από 18 ώρες ανοίγει νέο επεισόδιο");
   t(L.parse('{"v":1,"c":{"a":2}}').c.a === 2 && L.parse("σκουπίδια") === null && L.parse(null) === null && L.parse('{"v":2}') === null, "Κ24 ανάγνωση κατάστασης: άκυρη = καμία");
+  // σκιώδης δακτύλιος διαφωνίας
+  const R = L.ring || (() => []);
+  t(JSON.stringify(R(null, "12-10", true, 8, 1)) === '[["12-10",1]]' && JSON.stringify(R("σκουπίδια", "12-10", false, 8, 1)) === '[["12-10",0]]', "Κ25 νέα νύχτα ανοίγει εγγραφή· ώρα διαφωνίας με ένδειξη έως 10 % μετρά");
+  t(JSON.stringify(R([["12-10", 2]], "12-10", true, 12, 1)) === '[["12-10",2]]' && JSON.stringify(R([["12-10", 2]], "12-10", true, 10.1, 1)) === '[["12-10",2]]', "Κ26 ώρα διαφωνίας με ένδειξη πάνω από 10 % ΔΕΝ μετρά");
+  t(JSON.stringify(R([["12-10", 2]], "12-10", true, 10, 0.5)) === '[["12-10",2.5]]' && JSON.stringify(R([["12-10", 2]], "12-10", false, 3, 1)) === '[["12-10",2]]', "Κ27 ακριβώς 10 % μετρά, με πραγματικές ώρες παλμού· ώρα χωρίς διαφωνία δεν μετρά");
+  { const many = []; for (let i = 1; i <= 12; i++) many.push(["11-" + String(i).padStart(2, "0"), i]); const o2 = R(many, "11-13", false, 3, 1);
+    t(o2.length === 10 && o2[9][0] === "11-13" && o2[0][0] === "11-04" && many.length === 12 && many[11][1] === 12, "Κ28 κρατά τις 10 τελευταίες νύχτες και δεν πειράζει την είσοδο"); }
+  t(JSON.stringify(R('[["12-09",4]]', "12-10", true, 2, 1)) === '[["12-09",4],["12-10",1]]', "Κ29 διαβάζει την κατάσταση και ως κείμενο JSON");
   return r;
 }
 for (const [c, n] of rules(KP.LB)) ok(c, n);
@@ -155,6 +163,23 @@ for (const F of FILES) {
       }
     }
     ok(cmp > 1000 && bad === 0, "Δ1 σκιώδης μετρητής = παραλλαγή Α ώρα προς ώρα", cmp + " συγκρίσεις, " + bad + " διαφέρουν (μέγιστη " + worst.toFixed(2) + ")");
+    // Δ2 · σκιώδης δακτύλιος: αυξάνει ΑΚΡΙΒΩΣ όταν αυξάνει ο κανονικός και η ένδειξη της ώρας είναι έως 10 %
+    { const ringOf = (ih) => { const x = ih.find(y => y.variable === "leaf_disagree_ring"); const m = {}; try { for (const e of JSON.parse(x ? x.value : "[]")) m[e[0]] = e[1]; } catch (e) {} return m; };
+      // Ο κανόνας κρίνει τον άνω διάμεσο της ώρας (leaf_moisture_hour_med, v50.194)· η επανάληψη δεν τον δίνει, άρα ο πυρήνας
+      // κρίνει εδώ την τελευταία μέτρηση της ώρας (LL) και, όταν λείπει, το μέγιστο (LX) — ό,τι βάζει ο βρόχος στο leaf_moisture.
+      const judged = {}; for (const r of fx.rows) judged[Date.parse(r.d + "T" + String(r.h).padStart(2, "0") + ":30:00Z") - 2 * 36e5] = Number.isFinite(r.LL) ? r.LL : r.LX;
+      let pr = {}, ps = {}, n2 = 0, bad2 = 0, realH = 0, shH = 0, actR = 0, actS = 0, over = 0;
+      for (let i = 0; i < rp.length; i++) {
+        const lb = getLB(rp[i].ih); const cr = ringOf(rp[i].ih), cs = {}; for (const e of ((lb && lb.dr) || [])) cs[e[0]] = e[1];
+        const incR = Object.keys(cr).some(k => (cr[k] || 0) > (pr[k] || 0)), incS = Object.keys(cs).some(k => (cs[k] || 0) > (ps[k] || 0));
+        if (incR) realH++; if (incS) shH++;
+        if (lb) { n2++; if (incS !== (incR && !(judged[rp[i].t] > 10))) bad2++; if (lb.da) actS++; for (const k of Object.keys(cs)) if (cs[k] > (cr[k] || 0) + 1e-9) over++; }
+        if (rp[i].ih.some(y => y.variable === "leaf_sensor_disagrees")) actR++;
+        pr = cr; ps = cs;
+      }
+      ok(n2 > 1000 && bad2 === 0, "Δ2 σκιώδης δακτύλιος αυξάνει μόνο σε ώρα διαφωνίας με ένδειξη έως 10 %", n2 + " ώρες, " + bad2 + " διαφέρουν");
+      ok(over === 0 && shH <= realH, "Δ3 ο σκιώδης δακτύλιος δεν ξεπερνά ποτέ τον κανονικό", over + " υπερβάσεις");
+      console.log("    ώρες διαφωνίας: κανονικός " + realH + " · σκιώδης " + shH + " · ώρες με ενεργή σημαία: κανονική " + actR + " · σκιώδης " + actS + " (από " + rp.length + ")"); }
     const byM = {}; for (const n of Object.keys(ewNights)) byM[n.slice(5, 7)] = (byM[n.slice(5, 7)] || 0) + 1;
     console.log("    ώρες στη ζώνη 10–15 %: " + band + " · νύχτες με βραδινή διαβροχή ανά μήνα: " + JSON.stringify(byM));
   } else ok(withLB === 0, "Σ5 σε ακάλυπτο αγρό ο δείκτης δεν γράφεται ποτέ", String(withLB));
@@ -173,6 +198,10 @@ const MUT = [
   ["m8 σημαία πριν τις 02:00", "EW_END0: 2,", "EW_END0: 0,"],
   ["m9 υγρή ώρα του πυρήνα λογίζεται ζώνη", "if (wet || !Number.isFinite(x)", "if (!Number.isFinite(x)"],
   ["m10 το στέγνωμα δεν κλείνει το επεισόδιο", "{ st.o = null; return st; }", "{ return st; }"],
+  ["m12 η ζώνη μετρά ως στεγνό και στον σκιώδη δακτύλιο", "if (disHour && !(Number(lm) > _SAG_LB.LO)) last[1]", "if (disHour) last[1]"],
+  ["m13 ο σκιώδης δακτύλιος μετρά κάθε ώρα", "if (disHour && !(Number(lm) > _SAG_LB.LO)) last[1]", "if (!(Number(lm) > _SAG_LB.LO)) last[1]"],
+  ["m14 ο σκιώδης δακτύλιος κρατά 3 νύχτες", "  return r.slice(-_SAG_LDIS_NIGHTS);\n}\n// Κατάσταση βραδινής", "  return r.slice(-3);\n}\n// Κατάσταση βραδινής"],
+  ["m15 ο σκιώδης δακτύλιος αλλάζει την είσοδό του", "const r = _sagLeafDisRing(prev).map((e) => [e[0], Number(e[1])]);\n  let last = r[r.length - 1];\n  if (!last || last[0] !== nk) { last = [nk, 0]; r.push(last); }\n  if (disHour &&", "const r = Array.isArray(prev) ? prev : _sagLeafDisRing(prev);\n  let last = r[r.length - 1];\n  if (!last || last[0] !== nk) { last = [nk, 0]; r.push(last); }\n  if (disHour &&"],
 ];
 for (const [name, a, b] of MUT) {
   let killed = false;

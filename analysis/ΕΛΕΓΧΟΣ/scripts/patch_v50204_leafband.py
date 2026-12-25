@@ -33,6 +33,9 @@ BLOCK = r'''
 //     αντί να μηδενίσει, αν θερμοκρασία και εποχή ευνοούν. Δοκιμή εκτός συστήματος 25/12: replay_band.mjs, παραλλαγή Α.
 // (β) Βραδινή διαβροχή: άνοδος κάλυψης ≥ 10 μονάδων από την προηγούμενη ώρα, από τις 17:00 ώρα αγρού και μετά, χωρίς
 //     βροχή, με τον αισθητήρα > 2 °C πάνω από το σημείο δρόσου· σημαία όταν το φύλλο μένει υγρό συνεχώς ως τις 02:00–11:59.
+// (γ) Σκιώδης δακτύλιος διαφωνίας αισθητήρα–αέρα (dr, da): ίδιος με τον leaf_disagree_ring του T-LEAF-DISAGREE-01, με μία διαφορά —
+//     ώρα όπου ο αισθητήρας έδειχνε πάνω από 10 % ΔΕΝ μετρά ως «στεγνός αισθητήρας». Ο κανονικός δακτύλιος και η σημαία
+//     leaf_sensor_disagrees μένουν αμετάβλητα· το da λέει μόνο τι ΘΑ έκρινε ο κανόνας (2 νύχτες στις 10) με αυτή τη διαφορά.
 // Χρόνος: στιγμές σε UTC (ms)· η «νύχτα» n είναι ημέρα στη ζώνη του αγρού και συνοδεύεται από tz.
 // Τα 10 % και τα όρια της βραδινής διαβροχής τα χρησιμοποιεί ΜΟΝΟ αυτός ο δείκτης.
 const _SAG_LB = { VAR: 'leaf_band_shadow', LO: 10, EW_RISE: 10, EW_H0: 17, EW_END0: 2, EW_END1: 11, EW_DT: 2, EW_MAX_H: 18 };
@@ -54,6 +57,14 @@ function _sagLeafBandNext(base, o) {
   if (o.rainInhibit) return 0;
   if (o.frac !== null && o.frac !== undefined) return o.bandOk ? r2(b + o.tick * o.frac) : 0;
   return o.conditionsOk ? r2(b + o.tick) : 0;
+}
+// Σκιώδης δακτύλιος διαφωνίας: disHour = η ώρα μέτρησε ως διαφωνία στον κανονικό κανόνα· lm = η ένδειξη που έκρινε εκείνος.
+function _sagLeafBandRing(prev, nk, disHour, lm, tick) {
+  const r = _sagLeafDisRing(prev).map((e) => [e[0], Number(e[1])]);
+  let last = r[r.length - 1];
+  if (!last || last[0] !== nk) { last = [nk, 0]; r.push(last); }
+  if (disHour && !(Number(lm) > _SAG_LB.LO)) last[1] = parseFloat((last[1] + tick).toFixed(1));
+  return r.slice(-_SAG_LDIS_NIGHTS);
 }
 // Κατάσταση βραδινής διαβροχής: { o: έναρξη (ms UTC) ή null, n: νύχτα της τελευταίας σημαίας, on: 1 όσο ισχύει }.
 function _sagLeafBandEw(prev, x) {
@@ -82,6 +93,7 @@ sub("  const leafIsWet = _lws.wet;\n",
     "  const _lbPrev = _lbOn ? _sagLeafBandParse(getVal(measurements, _SAG_LB.VAR, null)) : null;\n"
     "  const _lbFrac = _lbOn ? _sagLeafBandFrac(_lws.lm, leafIsWet) : null;\n"
     "  const _lbC = {};\n"
+    "  let _lbDr = null;\n"
     "  let _lbEw = _lbOn ? { o: (_lbPrev && _lbPrev.ew) ? _lbPrev.ew.o : null, n: (_lbPrev && _lbPrev.ew) ? _lbPrev.ew.n : null, on: 0 } : null;\n")
 
 # 4. Βραδινή διαβροχή: στο ίδιο σημείο που ο πυρήνας έχει ήδη την προηγούμενη και την τρέχουσα ώρα
@@ -92,6 +104,10 @@ sub(A4, A4
     + "        if (Number.isFinite(_lbNow)) _lbEw = _sagLeafBandEw(_lbPrev && _lbPrev.ew, { now: _lbNow, hour: moment(_lbNow).tz(_lbTz).hour(), tz: _lbTz,\n"
     + "          lmNow: _weNow, lmPrev: _wePrev, leafTemp: Number(leafTemp), dp: Number(_dpD), rain: _lwsRain1h > _SAG_LWS_RAIN_MM });\n"
     + "      }\n")
+
+# 4β. Σκιώδης δακτύλιος διαφωνίας, δίπλα στον κανονικό (ο κανονικός γράφεται αμέσως μετά, αμετάβλητος)
+A4B = "      indicators.push({ variable: 'leaf_disagree_ring', value: JSON.stringify(_ring.slice(-_SAG_LDIS_NIGHTS)),\n"
+sub(A4B, "      if (_lbOn) _lbDr = _sagLeafBandRing(_lbPrev && _lbPrev.dr, _nk, _ldHour, _ldLm, _sagTickHours());   // T-LEAFBAND-01 (σκιώδες)\n" + A4B)
 
 # 5. Σκιώδης μετρητής ανά ασθένεια, αμέσως μετά την εγγραφή των κανονικών μετρητών
 A5 = "      indicators.push({ variable: maxKey, value: Math.max(prevMaxFir, newCount) });\n"
@@ -105,11 +121,15 @@ sub(A5, A5
 # 6. Ένας δείκτης με όλη την κατάσταση, μετά τον βρόχο των ασθενειών
 A6 = "  // T-SOILMODELS-01: συσσωρευτής βαθμοωρών Maryblyt"
 sub(A6, "  // T-LEAFBAND-01 (σκιώδες): ΕΝΑΣ εσωτερικός δείκτης· η τιμή είναι κείμενο JSON με την κατάσταση της επόμενης ώρας.\n"
-    "  if (_lbOn) indicators.push({ variable: _SAG_LB.VAR, value: JSON.stringify({ v: 1, f: _lbFrac === null ? null : parseFloat(_lbFrac.toFixed(2)),\n"
-    "    c: _lbC, ew: _lbEw, tz: measurements.timezone || 'Europe/Athens' }), metadata: { internal: true, shadow: true } });\n\n" + A6)
+    "  if (_lbOn) {\n"
+    "    const _lbDrOut = _lbDr || _sagLeafDisRing(_lbPrev && _lbPrev.dr);   // χωρίς μέτρηση αυτή την ώρα ο δακτύλιος μένει\n"
+    "    indicators.push({ variable: _SAG_LB.VAR, value: JSON.stringify({ v: 1, f: _lbFrac === null ? null : parseFloat(_lbFrac.toFixed(2)),\n"
+    "      c: _lbC, ew: _lbEw, dr: _lbDrOut, da: _sagLeafDisState(_lbDrOut).active ? 1 : 0, tz: measurements.timezone || 'Europe/Athens' }),\n"
+    "      metadata: { internal: true, shadow: true } });\n"
+    "  }\n\n" + A6)
 
 # 7. Εξαγωγή για τους ελέγχους
-sub("    _sagDryAirShadow,\n", "    _sagDryAirShadow,\n    _sagLeafBandParse,\n    _sagLeafBandFrac,\n    _sagLeafBandNext,\n    _sagLeafBandEw,\n")
+sub("    _sagDryAirShadow,\n", "    _sagDryAirShadow,\n    _sagLeafBandParse,\n    _sagLeafBandFrac,\n    _sagLeafBandNext,\n    _sagLeafBandEw,\n    _sagLeafBandRing,\n")
 
 assert '\r' not in s
 out = s.replace('\n', '\r\n').encode('utf-8')

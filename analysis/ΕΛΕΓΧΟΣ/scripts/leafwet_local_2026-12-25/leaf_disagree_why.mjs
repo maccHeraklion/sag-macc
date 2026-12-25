@@ -2,6 +2,8 @@
 // Τρέχει τον πυρήνα του αποθετηρίου πάνω σε ωριαίο αρχείο και μετρά: τι έδειχνε ο αισθητήρας στις ώρες διαφωνίας, πώς έκρινε ο αέρας
 // (στην οροφή του οργάνου ή κάτω από αυτήν), πόσες νύχτες διαφωνίας είχαν και υγρό αισθητήρα, τρεις παραλλαγές του κανόνα, και πόσο
 // συχνά βρέχεται ο αισθητήρας ανά ωμή σχετική υγρασία (Οκτώβριος–Δεκέμβριος, νύχτα).
+// ΠΡΟΣΟΧΗ: ο ζωντανός κανόνας κρίνει τον άνω διάμεσο της ώρας (leaf_moisture_hour_med)· η επανάληψη δεν τον έχει και κρίνει την
+// τελευταία μέτρηση της ώρας (J). Το «υγρός την ίδια νύχτα» και ο πίνακας ανά RH χρησιμοποιούν το μέγιστο της ώρας (LX).
 // Χρήση: node leaf_disagree_why.mjs <ωριαίο.json>:<gen>:<type>:<covered 0|1>:<οροφή RH> …   (βρόχος ίδιος με analysis/test/leafband_check.mjs)
 import fs from "node:fs"; import path from "node:path"; import { fileURLToPath } from "node:url"; import { createRequire } from "node:module";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../.."), KPATH = path.join(ROOT, "analysis/runPerTich.js");
@@ -63,16 +65,16 @@ for (const F of FILES) {
     let inc = false; for (const k of Object.keys(ring)) if ((ring[k] || 0) > (prevRing[k] || 0)) inc = true;
     const x = raw[r.t] || {}; const m = new Date(r.t).toISOString().slice(5, 7);
     tot++; totM[m] = (totM[m] || 0) + 1; if (g(r.ih, "leaf_sensor_disagrees") !== undefined) { act++; actM[m] = (actM[m] || 0) + 1; }
-    H.push({ t: r.t, m, nk: Object.keys(ring).pop(), dis: inc, LX: x.LX, RH: x.RH, e: Number.isFinite(x.RH) ? eff(x.RH, F.ceil) : NaN, hr: (new Date(r.t).getUTCHours() + 2) % 24 });
+    H.push({ t: r.t, m, nk: Object.keys(ring).pop(), dis: inc, LX: x.LX, J: Number.isFinite(x.LL) ? x.LL : x.LX, RH: x.RH, e: Number.isFinite(x.RH) ? eff(x.RH, F.ceil) : NaN, hr: (new Date(r.t).getUTCHours() + 2) % 24 });
     prevRing = ring;
   }
   console.log("\n##### " + path.basename(F.file) + " · οροφή RH " + F.ceil + " · ώρες " + tot + " · σημαία ενεργή " + act + " (" + Math.round(100 * act / tot) + " %) · ανά μήνα: " + Object.keys(totM).sort().map(m => m + ":" + Math.round(100 * (actM[m] || 0) / totM[m]) + "%").join(" "));
   const Dh = H.filter(h => h.dis), bL = {}, bR = {};
-  for (const h of Dh) { const a = h.LX <= 5 ? "0-5" : h.LX <= 10 ? "5-10" : "10-15"; bL[a] = (bL[a] || 0) + 1; const k = h.e >= 100 ? "στην οροφή" : h.e >= 90 ? "κάτω από την οροφή (διορθωμένη ≥90)" : "δρόσος από αέρα"; bR[k] = (bR[k] || 0) + 1; }
-  console.log("ώρες διαφωνίας: " + Dh.length + " · ένδειξη αισθητήρα " + JSON.stringify(bL) + " διάμεσος " + med(Dh.map(h => h.LX)) + " · κρίση αέρα " + JSON.stringify(bR) + " · ωμή RH διάμεσος " + med(Dh.map(h => h.RH)) + " ελάχιστη " + Math.min(...Dh.map(h => h.RH)));
+  for (const h of Dh) { const a = h.J <= 5 ? "0-5" : h.J <= 10 ? "5-10" : "πάνω από 10"; bL[a] = (bL[a] || 0) + 1; const k = h.e >= 100 ? "στην οροφή" : h.e >= 90 ? "κάτω από την οροφή (διορθωμένη ≥90)" : "δρόσος από αέρα"; bR[k] = (bR[k] || 0) + 1; }
+  console.log("ώρες διαφωνίας: " + Dh.length + " · ένδειξη αισθητήρα " + JSON.stringify(bL) + " διάμεσος " + med(Dh.map(h => h.J)) + " · κρίση αέρα " + JSON.stringify(bR) + " · ωμή RH διάμεσος " + med(Dh.map(h => h.RH)) + " ελάχιστη " + Math.min(...Dh.map(h => h.RH)));
   const N = {}, order = [];
   for (const h of H) { if (!h.nk) continue; if (!N[h.nk]) { N[h.nk] = { dis: 0, dis10: 0, disTop: 0, disBoth: 0, wet: 0, mx: -1, m: h.nk.slice(0, 2) }; order.push(h.nk); } const n = N[h.nk];
-    if (h.dis) { n.dis++; if (h.LX <= 10) n.dis10++; if (h.e >= 100) n.disTop++; if (h.LX <= 10 && h.e >= 100) n.disBoth++; }
+    if (h.dis) { n.dis++; if (h.J <= 10) n.dis10++; if (h.e >= 100) n.disTop++; if (h.J <= 10 && h.e >= 100) n.disBoth++; }
     if (Number.isFinite(h.LX)) { if (h.LX > 15) n.wet++; n.mx = Math.max(n.mx, h.LX); } }
   const cnt = (f) => order.filter(k => f(N[k])).length;
   console.log("νύχτες " + order.length + " · νύχτες διαφωνίας (≥3 ώρες) " + cnt(n => n.dis >= 3) + " · από αυτές: αισθητήρας >15 % κάποια ώρα της ίδιας νύχτας " + cnt(n => n.dis >= 3 && n.wet >= 1) + ", ≥3 υγρές ώρες " + cnt(n => n.dis >= 3 && n.wet >= 3) + ", μέγιστο νύχτας ≤10 % " + cnt(n => n.dis >= 3 && n.mx <= 10));
