@@ -1,5 +1,5 @@
 // SAG — PROBE · ΜΟΝΟ ΑΝΑΓΝΩΣΗ · T-METNO-SHADOW-01: MET Norway έναντι Open-Meteo, με κριτή τους σταθμούς S2120.
-// Τρέχει μετά τη συλλογή του analysis/metnoShadow.js. Διαβάζει τις εγγραφές `metno_shadow` της «SAG Εποπτεία» και, για κάθε σταθμό,
+// Τρέχει μετά τη συλλογή του analysis/metnoShadow.js. Διαβάζει τις εγγραφές `metno_shadow` της «SAG Δοκιμή πρόγνωσης MET» και, για κάθε σταθμό,
 // ωριαίους μέσους (συνάθροιση) και την ημερήσια βροχή. Δεν γράφει τίποτα. Στην κονσόλα: μόνο 6 τελευταία ψηφία σταθμού.
 //
 // ΚΑΝΟΝΕΣ ΣΥΓΚΡΙΣΗΣ (γράφτηκαν ΠΡΙΝ υπάρξουν δεδομένα, για να μη διαλέξουμε κριτήριο εκ των υστέρων):
@@ -13,7 +13,7 @@
 //  · «Ισάξιο» = το άνω άκρο του διαστήματος της διαφοράς σφάλματος (MET − Open-Meteo) δεν ξεπερνά τα όρια MARGIN, σε ≥ MIN_DAYS ημέρες.
 //    Τα όρια είναι ΠΡΟΤΑΣΗ δική μας, όχι βιβλιογραφία· τα εγκρίνει ο Μιχάλης πριν ξεκινήσει η συλλογή.
 "use strict";
-const API = "https://api.us-e1.tago.io", OVERSEER = "6a98855ca06e41000bfae024", H = 3600000, D = 24 * H;
+const API = "https://api.us-e1.tago.io", STORE = "6b2ed08a80d28a000b934899", H = 3600000, D = 24 * H;
 const MARGIN = { T: 0.2, RH: 1.5, rain: 0.05 }, MIN_DAYS = 25, RAIN_MM = 1, W10TO2 = 0.748;
 let calls = 0, rows = 0;
 const ok = (v) => typeof v === "number" && Number.isFinite(v);
@@ -98,7 +98,7 @@ async function get(token, path) {
 }
 async function run(token, nowMs, log = console.log) {
   const from = nowMs - 40 * D, recs = [];
-  for (let s = from; s < nowMs; s += 5 * D) recs.push(...await get(token, `/device/${OVERSEER}/data?variables[]=metno_shadow&qty=1000&start_date=${new Date(s).toISOString()}&end_date=${new Date(Math.min(nowMs, s + 5 * D) - 1).toISOString()}`));
+  for (let s = from; s < nowMs; s += 5 * D) recs.push(...await get(token, `/device/${STORE}/data?variables[]=metno_shadow&qty=1000&start_date=${new Date(s).toISOString()}&end_date=${new Date(Math.min(nowMs, s + 5 * D) - 1).toISOString()}`));
   const by = new Map(); for (const r of recs) { const m = r.metadata; if (!m || !m.st || !m.om || !m.mn) continue; if (!by.has(m.st)) by.set(m.st, []); by.get(m.st).push(m); }
   if (!by.size) { log("MS|καμία εγγραφή metno_shadow"); return; }
   const E = [], R = [], suspects = [], failed = [];

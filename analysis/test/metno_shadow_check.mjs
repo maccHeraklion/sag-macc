@@ -45,7 +45,7 @@ async function suite(src, only) {
   t("δύο σταθμοί: όχι αποθήκη, όχι χωρίς αγρό", A.r.wrote === 2 && A.n.met.length === 2);
   t("θέση με 2 δεκαδικά και υψόμετρο", A.n.met.every(([u]) => u.endsWith("?lat=35.12&lon=25.99&altitude=212")));
   t("δηλωμένος User-Agent", A.n.met.every(([, u]) => u === UA));
-  t("γράφει μόνο στην Εποπτεία", A.n.post.length === 1 && A.n.post.every(([u]) => u.includes("/device/6a98855ca06e41000bfae024/data")) && !A.n.bad.length);
+  t("γράφει μόνο στη συσκευή δοκιμής", A.n.post.length === 1 && A.n.post.every(([u]) => u.includes("/device/6b2ed08a80d28a000b934899/data")) && !A.n.bad.length);
   const body = JSON.stringify(A.n.post);
   t("χωρίς θέση και ονόματα στην εγγραφή", !/35\.1|25\.9|Πελάτη|"lat"|coordinates/.test(body));
   t("μόνο η μεταβλητή metno_shadow", A.n.post[0][1].every((x) => x.variable === "metno_shadow"));

@@ -1,6 +1,7 @@
 // SAG · metnoShadow — ΣΚΙΩΔΗΣ ΣΥΛΛΟΓΗ ΠΡΟΓΝΩΣΗΣ MET NORWAY ΔΙΠΛΑ ΣΤΟ OPEN-METEO · T-METNO-SHADOW-01 (25/12/2026)
 // Αίτημα Μιχάλη: να μετρηθεί για 30 ημέρες αν το MET Norway μπορεί να σταθεί δίπλα στο Open-Meteo.
-// ΚΑΜΙΑ κάρτα, κανένας αγρός και κανένας υπολογισμός δεν το διαβάζει. Γράφει ΜΟΝΟ στη «SAG Εποπτεία».
+// ΚΑΜΙΑ κάρτα, κανένας αγρός και κανένας υπολογισμός δεν το διαβάζει. Γράφει ΜΟΝΟ στη συσκευή γραφείου
+// «SAG Δοκιμή πρόγνωσης MET» (διατήρηση 3 μηνών)· ΟΧΙ στη «SAG Εποπτεία», που σβήνει τα δεδομένα της μετά από 7 ημέρες.
 //
 // ΤΙ ΚΑΝΕΙ, μία φορά την ημέρα (προτεινόμενο cron 22:12 UTC, μετά την ανάλυση forecast των 00:03 Ελλάδας):
 //   για κάθε σταθμό S2120 που ανήκει σε αγρό, διαβάζει την τελευταία πρόγνωση Open-Meteo του αγρού, ζητά την πρόγνωση MET για
@@ -20,7 +21,7 @@
 // ΚΟΣΤΟΣ ανά εκτέλεση, για Ν σταθμούς: Ν αναγνώσεις (μία πρόγνωση ανά αγρό) + 1 έλεγχος + 2 λίστες συσκευών · Ν εγγραφές · Ν αιτήματα MET.
 "use strict";
 const API = "https://api.us-e1.tago.io", MET = "https://api.met.no/weatherapi/locationforecast/2.0/complete";
-const OVERSEER = "6a98855ca06e41000bfae024";   // «SAG Εποπτεία»
+const STORE = "6b2ed08a80d28a000b934899";   // «SAG Δοκιμή πρόγνωσης MET»
 const VAR = "metno_shadow", VER = "T-METNO-SHADOW-01";
 const H = 3600000, HOURS = 51;                 // i = 0…50: φτάνει να κλείσουν δύο ολόκληρες ημέρες UTC μετά τις 22:12
 const MIN_GAP_H = 20, MAX_OM_AGE_H = 12, MET_GAP_MS = 500;
@@ -103,7 +104,7 @@ async function metGet(url, ua) {
 async function run(env, nowMs, log = console.log, gap = MET_GAP_MS) {
   const why = blocked(env, nowMs); if (why) { log("ΔΕΝ ΕΤΡΕΞΕ|" + why); return { wrote: 0, why }; }
   const token = env.T_ANALYSIS_TOKEN, ua = String(env.METNO_USER_AGENT).trim(), dry = isDry(env);
-  const prev = ((await tago(token, `/device/${OVERSEER}/data?variables[]=${VAR}&qty=1`)) || [])[0];
+  const prev = ((await tago(token, `/device/${STORE}/data?variables[]=${VAR}&qty=1`)) || [])[0];
   if (prev && nowMs - Date.parse(prev.time) < MIN_GAP_H * H) { log("ΠΑΡΑΛΕΙΨΗ|υπάρχει συλλογή νεότερη από " + MIN_GAP_H + " ώρες"); return { wrote: 0, why: "gap" }; }
   const F = "&amount=200&fields[]=id&fields[]=tags";
   const list = (k, v) => tago(token, `/device?filter[tags][0][key]=${k}&filter[tags][0][value]=${v}${F}`);
@@ -127,10 +128,10 @@ async function run(env, nowMs, log = console.log, gap = MET_GAP_MS) {
   }
   if (dry) {
     for (const x of out.slice(0, 2)) log(`ΔΕΙΓΜΑ|t0=${x.metadata.t0}|om_at=${x.metadata.om_at}|mn_at=${x.metadata.mn_at}|συμπληρωμένες ώρες (T,RH,P,W) OM=${["T", "RH", "P", "W"].map((k) => filled(x.metadata.om[k]))} MET=${["T", "RH", "P", "W"].map((k) => filled(x.metadata.mn[k]))}|T OM=${x.metadata.om.T.slice(0, 4)} MET=${x.metadata.mn.T.slice(0, 4)}|bytes=${JSON.stringify(x).length}`);
-  } else for (let i = 0; i < out.length; i += 10) await tago(token, `/device/${OVERSEER}/data`, { method: "POST", body: JSON.stringify(out.slice(i, i + 10)) });
+  } else for (let i = 0; i < out.length; i += 10) await tago(token, `/device/${STORE}/data`, { method: "POST", body: JSON.stringify(out.slice(i, i + 10)) });
   log(`${dry ? "ΔΟΚΙΜΗ ΧΩΡΙΣ ΕΓΓΡΑΦΗ" : "ΓΡΑΦΤΗΚΕ"}|σταθμοί σε αγρό=${work.length}|εγγραφές=${out.length}|αιτήματα MET=${met}|δεν γράφτηκαν=${JSON.stringify(bad)}`);
   log(`[T-READMETER] αναγνώσεις: ${_RM.recs} εγγραφές σε ${_RM.calls} κλήσεις`);
   return { wrote: dry ? 0 : out.length, met, bad };
 }
-if (typeof module !== "undefined" && module.exports) module.exports = { alignOpenMeteo, alignMet, metUrl, blocked, pairs, firstHour, run, HOURS, VAR, OVERSEER };
+if (typeof module !== "undefined" && module.exports) module.exports = { alignOpenMeteo, alignMet, metUrl, blocked, pairs, firstHour, run, HOURS, VAR, STORE };
 if (typeof process !== "undefined" && process.env && process.env.T_ANALYSIS_TOKEN) run(process.env, Date.now()).catch((e) => console.log("ΣΦΑΛΜΑ|" + ((e && e.message) || e)));
