@@ -5,7 +5,8 @@ var import_sdk = require("@tago-io/sdk");
 const moment = require('moment-timezone');
 
 // ═══ ΕΚΔΟΣΗ ΠΥΡΗΝΑ — ενημερώνεται ΜΟΝΟ εδώ, σε κάθε νέα έκδοση ═══
-const SAG_KERNEL_VERSION = 'v50.204 · 2026-12-25';   // T-LEAFBAND-01: σκιώδης δείκτης ζώνης 10–15 % και βραδινής διαβροχής (μόνο νέος εσωτερικός δείκτης leaf_band_shadow, μόνο σε καλυμμένους)
+const SAG_KERNEL_VERSION = 'v50.205 · 2026-12-25';   // T-PESTCARRY-01: είδη θερμοκηπίου σε καλυμμένο αγρό — βαθμοημέρες από φύτευση σε φύτευση, όχι από 1/1
+// Προηγούμενη: 'v50.204 · 2026-12-25';   // T-LEAFBAND-01: σκιώδης δείκτης ζώνης 10–15 % και βραδινής διαβροχής (μόνο νέος εσωτερικός δείκτης leaf_band_shadow, μόνο σε καλυμμένους)
 // Προηγούμενη: 'v50.203 · 2026-12-24';   // SC-0056 · T-DRYAIR-01: σκιώδης δείκτης «ξηρός αέρας» (μόνο νέα μεταβλητή dryair_shadow)
 // Προηγούμενη: 'v50.202 · 2026-12-24';   // SC-0049: μόνο διατύπωση στην κάρτα «Αξιοπιστία μετρήσεων»
 // Προηγούμενη: 'v50.201 · 2026-12-23';   // T-ZONECARD-01 (σκιώδης «ζώνη του παραγωγού» σε καλυμμένους αγρούς — καμία αλλαγή στην κάρτα)
@@ -10424,7 +10425,7 @@ function _pestMilestoneLabel(k){ return _PEST_MILESTONE_EL[k] || 'επόμενο
 
 // Επιστρέφει φαινολογική εικόνα για ένα GDD_Pest. dailyRate = βαθμοημέρες/ημέρα
 // (από gdd_daily αν υπάρχει, αλλιώς από την τρέχουσα θερμοκρασία).
-function _pestPhenology(pathogen, accumulatedGDD, dailyRate, pestName, currentTemp, currentRH) {
+function _pestPhenology(pathogen, accumulatedGDD, dailyRate, pestName, currentTemp, currentRH, alwaysActive) {
   const crit = pathogen.criticalGddValues || {};
   const entries = Object.entries(crit).map(([k, v]) => [k, Number(v)])
     .filter(([, v]) => Number.isFinite(v)).sort((a, b) => a[1] - b[1]);
@@ -10539,7 +10540,8 @@ function _pestPhenology(pathogen, accumulatedGDD, dailyRate, pestName, currentTe
               : next ? `προς «${nextLabel}»${daysTxt ? ' (' + daysTxt + ')' : ''}`
               : 'σε εξέλιξη';
   const stageCap = stage.charAt(0).toUpperCase() + stage.slice(1);
-  const seasonStarted = acc >= 0.5 * firstMs;
+  // T-PESTCARRY-01: είδος θερμοκηπίου σε καλυμμένο αγρό — ενεργό όλο τον χρόνο, άρα ποτέ «Δεν ξεκίνησε».
+  const seasonStarted = alwaysActive === true || acc >= 0.5 * firstMs;
 
   // ΤΟ `label` ΓΙΝΕΤΑΙ Η ΤΙΜΗ ΤΗΣ ΜΕΤΑΒΛΗΤΗΣ fir_message_<key>, δηλαδή η
   // ΕΠΙΚΕΦΑΛΙΔΑ ΤΗΣ ΚΑΡΤΑΣ. Πρέπει να χωράει σε μία γραμμή κινητού (≤20 χαρ.)
@@ -10832,7 +10834,7 @@ function calculate_FIR(hourTich, dailyTich, measurements, ipsiLast, parameters) 
             continue;
           }
         }
-        const _ph = _pestPhenology(pathogen, accumulatedGDD, _rate, pathogen.name || pathogenKey, _phTemp, _phRh);
+        const _ph = _pestPhenology(pathogen, accumulatedGDD, _rate, pathogen.name || pathogenKey, _phTemp, _phRh, _sagPestCarriesYear(pathogenKey));
         if (_ph) {
           // fir_<key> = ΒΑΘΜΟΣ ΔΡΑΣΤΗΡΙΟΤΗΤΑΣ 0-1 (θερμοκρασία × υγρασία × στάδιο).
           // ΔΕΝ φτάνει στον αγρότη: το _bundleDeadWeight κρατά μόνο τα fir_message_*.
@@ -13359,6 +13361,10 @@ function calculate_GDD(hourTich, dailyTich, measurements, parameters) {
         + 'Η βαθμονόμηση της ΚΑΛΛΙΕΡΓΕΙΑΣ έχει ΔΙΚΟ ΤΗΣ κλειδί έκδοσης.');
     }
 
+    const _pestCarried = [], _pestReplantedList = [];   // T-PESTCARRY-01
+    const _plantKeyNow = _SAG_COVERED_ACTIVE === true ? _sagPestPlantKey(parameters, _pnow) : null;
+    const _replanted = _plantKeyNow !== null
+      && _sagPestReplanted(getVal(measurements, 'gdd_pest_plant_key', null), _plantKeyNow);
     const GDD_CATEGORIES = ["insects", "mites"];
     for (const categoryKey of GDD_CATEGORIES) {
       const category = PATHOGEN_PROFILE[categoryKey] ?? {};
@@ -13389,7 +13395,15 @@ function calculate_GDD(hourTich, dailyTich, measurements, parameters) {
           const _rawPrevAcc = getVal(measurements, accumulatedKey, null);
           const _virgin = (_rawPrevAcc === null || _rawPrevAcc === undefined);
           let prevAcc, _seedUsed = 0;
-          if (_rolled) {
+          if (_replanted && _sagPestCarriesYear(pathogenKey)) {
+            // T-PESTCARRY-01: νέα φύτευση — ο πληθυσμός της καλλιέργειας ξεκινά από την αρχή.
+            prevAcc = 0;
+            _pestReplantedList.push(pathogenKey);
+          } else if (_rolled && !_virgin && _sagPestCarriesYear(pathogenKey)) {
+            // T-PESTCARRY-01: είδος θερμοκηπίου σε καλυμμένο αγρό — το άθροισμα συνεχίζει στο νέο έτος.
+            prevAcc = Number(_rawPrevAcc) || 0;
+            _pestCarried.push(pathogenKey);
+          } else if (_rolled) {
             // ετήσιος μηδενισμός: εδώ σβήνει και τυχόν seed προηγούμενης σεζόν
             prevAcc = 0;
           } else if (_virgin || _needsReanchor) {
@@ -13426,6 +13440,17 @@ function calculate_GDD(hourTich, dailyTich, measurements, parameters) {
           ];
         }
       }
+    }
+    if (_pestCarried.length) {
+      gddIndicators = [...gddIndicators,
+        { variable: 'gdd_pest_year_carried', value: _pestCarried.join(','), metadata: { internal: true, year: _pestSeasonKey } }];
+    }
+    if (_pestReplantedList.length) {
+      gddIndicators = [...gddIndicators,
+        { variable: 'gdd_pest_replanted', value: _pestReplantedList.join(','), metadata: { internal: true, plant_key: _plantKeyNow } }];
+    }
+    if (_plantKeyNow !== null) {
+      gddIndicators = [...gddIndicators, { variable: 'gdd_pest_plant_key', value: _plantKeyNow, metadata: { internal: true } }];
     }
     gddIndicators = [...gddIndicators,
       { variable: 'gdd_pest_season_key', value: _pestSeasonKey, metadata: { internal: true } },
@@ -13852,6 +13877,31 @@ Object.assign(_SAG_SEASON_WINDOWS, {
 });
 // Σε θερμοκήπιο τα είδη του θερμοκηπίου δεν έχουν παράθυρο (όλο τον χρόνο).
 const _SAG_SEASON_COVERED_EXEMPT = ['tuta_absoluta', 'bemisia_tabaci', 'tetranychus_urticae', 'thrips_tabaci', 'myzus_persicae', 'empoasca_decipiens'];
+// T-PESTCARRY-01 (v50.205): τα ίδια είδη, στον ίδιο καλυμμένο αγρό, ΔΕΝ μηδενίζουν το άθροισμα βαθμοημερών στην αλλαγή
+// έτους. Ο πυρήνας τα θεωρεί ενεργά όλο τον χρόνο (γραμμή από πάνω)· με τον μηδενισμό της 1/1 η κάρτα τους γύριζε σε
+// «Δεν ξεκίνησε» για εβδομάδες, με τον πληθυσμό μέσα στο θερμοκήπιο. Υπαίθριοι αγροί και όλα τα άλλα είδη: όπως πριν.
+function _sagPestCarriesYear(key) {
+  return _SAG_COVERED_ACTIVE === true && _SAG_SEASON_COVERED_EXEMPT.indexOf(key) >= 0;
+}
+// Κλειδί φύτευσης = καλλιέργεια | κλειδί σεζόν της δηλωμένης ημερομηνίας (το ίδιο που ξαναρχίζει τις βαθμοημέρες της
+// καλλιέργειας). Χωρίς δηλωμένη ημερομηνία το δεύτερο μέρος μένει κενό — τότε ΔΕΝ γίνεται ποτέ μηδενισμός από ημερομηνία.
+function _sagPestPlantKey(parameters, nowDate) {
+  const gen = parameters && parameters.cultivation_type_general;
+  const type = String(gen) + '/' + String(parameters && parameters.cultivation_type);
+  const def = _SAG_CROP_SEASON_OPENER[type] || _SAG_SEASON_OPENER[gen] || null;
+  const decl = def && def.key && parameters && parameters.periods ? parameters.periods[def.key] : null;
+  const start = decl && typeof decl === 'object' ? decl.start : null;
+  const ok = !!start && /^(?:\d{4}-)?\d{2}-\d{2}/.test(String(start).trim());
+  return type + '|' + (ok ? _sagSeasonKey(parameters, nowDate) : '');
+}
+// Νέα φύτευση = άλλη καλλιέργεια στην ίδια θέση, ή άλλη δηλωμένη ημερομηνία. Άγνωστο προηγούμενο (πρώτη εκτέλεση μετά
+// την αναβάθμιση) ή ημερομηνία που δηλώνεται για πρώτη φορά ΔΕΝ μετρούν ως νέα φύτευση.
+function _sagPestReplanted(prevKey, nowKey) {
+  if (prevKey === null || prevKey === undefined || prevKey === '') return false;
+  const a = String(prevKey).split('|'), b = String(nowKey).split('|');
+  if (a[0] !== b[0]) return true;
+  return !!a[1] && !!b[1] && a[1] !== b[1];
+}
 // Θερινή παύση: μέγιστη ημέρας πάνω από το όριο καταστέλλει τον πληθυσμό (δάκος: >31–32 °C, βιβλιογραφία).
 const _SAG_HEAT_ARREST_MAX_C = { bactrocera_oleae: 31 };
 function _sagInSeasonWindow(key, md) {

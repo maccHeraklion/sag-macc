@@ -57,7 +57,7 @@ async function run(core, vpFiles) {
   const f = []; const ok = (c, m) => { if (!c) f.push(m); };
   try {
     const K = load(core);
-    ok(K.SAG_KERNEL_VERSION === "v50.204 · 2026-12-25", "Ε έκδοση (" + K.SAG_KERNEL_VERSION + ")");
+    ok(K.SAG_KERNEL_VERSION === "v50.205 · 2026-12-25", "Ε έκδοση (" + K.SAG_KERNEL_VERSION + ")");
     // ── Κ: βαθμίδες ──
     ok(K._sagDryAirClass(1.6) === "normal" && K._sagDryAirClass(1.61) === "dry", "Κ1 όριο 1,6");
     ok(K._sagDryAirClass(2.2) === "dry" && K._sagDryAirClass(2.21) === "very_dry", "Κ2 όριο 2,2");
