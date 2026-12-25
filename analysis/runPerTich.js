@@ -5,7 +5,8 @@ var import_sdk = require("@tago-io/sdk");
 const moment = require('moment-timezone');
 
 // ═══ ΕΚΔΟΣΗ ΠΥΡΗΝΑ — ενημερώνεται ΜΟΝΟ εδώ, σε κάθε νέα έκδοση ═══
-const SAG_KERNEL_VERSION = 'v50.206 · 2026-12-25';   // T-NEMTIER-01: κάρτα νηματωδών — ψηλός βαθμός δεν γίνεται πια «καμία ένδειξη»
+const SAG_KERNEL_VERSION = 'v50.207 · 2026-12-25';   // T-NEMLAB-01: αποτέλεσμα δείγματος νηματωδών από τη φόρμα
+// Προηγούμενη: v50.206 · 2026-12-25 · T-NEMTIER-01: κάρτα νηματωδών — ψηλός βαθμός δεν γίνεται πια «καμία ένδειξη»
 // Προηγούμενη: 'v50.205 · 2026-12-25';   // T-PESTCARRY-01: είδη θερμοκηπίου σε καλυμμένο αγρό — βαθμοημέρες από φύτευση σε φύτευση, όχι από 1/1
 // Προηγούμενη: 'v50.204 · 2026-12-25';   // T-LEAFBAND-01: σκιώδης δείκτης ζώνης 10–15 % και βραδινής διαβροχής (μόνο νέος εσωτερικός δείκτης leaf_band_shadow, μόνο σε καλυμμένους)
 // Προηγούμενη: 'v50.203 · 2026-12-24';   // SC-0056 · T-DRYAIR-01: σκιώδης δείκτης «ξηρός αέρας» (μόνο νέα μεταβλητή dryair_shadow)
@@ -3687,6 +3688,7 @@ PATHOGEN_PROFILE.nematodes = {
         rootstock_exclusion_ref: "ROOTSTOCK_PROFILE.Nimbus_F1.target_pathogens excludes Meloidogyne"
       },
       observed_evidence: {
+        clean_sample_quiet_days: 90,   // T-NEMLAB-01: πόσο ησυχάζει η κάρτα μετά από καθαρό δείγμα
         decay_tau_days: 180,
         decay_formula: "w5_effective = W5_base * Math.exp(-days_since_lab / 180)",
         floor_w5_effective: 0.01,
@@ -6487,6 +6489,8 @@ function getFieldParameters(field) {
     const _resRaw = String(configuration.nem_resistant_cultivar ?? '').trim().toLowerCase();
     if (_resRaw === 'true' || _resRaw === 'yes') _nfh.resistant_cultivar_planted = true;
     else if (_resRaw === 'false' || _resRaw === 'no') _nfh.resistant_cultivar_planted = false;   // T-NEMTIER-01
+    // T-NEMLAB-01: η ισχύς της δήλωσης (ημερομηνία, ηλικία) κρίνεται στην _sagNemLab
+    if (configuration.nem_lab_result) { _nfh.lab_result = configuration.nem_lab_result; _nfh.lab_date = configuration.nem_lab_date; }
     if (Object.keys(_nfh).length) configuration.nematode_field_history = _nfh;
   }
   configuration.name = name;
@@ -9953,6 +9957,21 @@ const _SAG_NEM_STAGE_EL = {
   mature_eggs: 'ωρίμανση αυγών', next_J2: 'νέα γενιά',
 };
 
+// T-NEMLAB-01: δηλωμένο αποτέλεσμα δείγματος → κάρτα. null = καμία ισχύουσα δήλωση (ελλιπής, μελλοντική, παλαιότερη από 3 έτη).
+function _sagNemLab(fh, nowIso, quietDays) {
+  const t = Date.parse(String(fh?.lab_date || '') + 'T00:00:00Z');
+  if (!Number.isFinite(t) || (fh.lab_result !== 'clean' && fh.lab_result !== 'found')) return null;
+  const days = Math.floor((new Date(nowIso || Date.now()).getTime() - t) / 86400000);
+  if (!(days >= 0 && days <= 1095)) return null;
+  const el = (ms) => { const d = new Date(ms); return d.getUTCDate() + '/' + (d.getUTCMonth() + 1) + '/' + d.getUTCFullYear(); }, on = el(t);
+  if (fh.lab_result === 'found') return { found: true, days: days, on: on, card: { value: 'Νηματώδεις: βρέθηκαν στο δείγμα', color: 'orange',
+    text: 'Στο δείγμα της ' + on + ' βρέθηκαν νηματώδεις ριζών. Συζητήστε με τον γεωπόνο σας τι θα γίνει πριν από την επόμενη φύτευση. Μετά την αντιμετώπιση δηλώστε νέο δείγμα στη φόρμα ρυθμίσεων.' } };
+  const m = new Date(t).getUTCMonth() + 1;
+  return { found: false, days: days, on: on, card: days >= quietDays ? null : { value: 'Νηματώδεις: καθαρό δείγμα', color: 'green',
+    text: 'Στο δείγμα της ' + on + ' δεν βρέθηκαν νηματώδεις. Η υπενθύμιση για νέο δείγμα σταματά έως ' + el(t + quietDays * 86400000) + '. Αν δείτε κόμβους στις ρίζες, στείλτε νέο δείγμα νωρίτερα.'
+      + (m === 12 || m <= 3 ? ' Το δείγμα πάρθηκε σε κρύα εποχή, όταν οι νηματώδεις συχνά δεν φαίνονται: επαναλάβετέ το προς το τέλος της καλλιέργειας.' : '') } };
+}
+
 // Ημερήσιος υπολογισμός κινδύνου νηματωδών — v4.1 risk_formula_v2:
 // score = (W1·φαινολογία + W2·έδαφος + W4·ιστορικό + W5·εργαστήριο) ×
 //         ευπάθεια_ξενιστή × (1−ανθεκτικότητα) × πολλαπλασιαστής_γενεών.
@@ -9972,7 +9991,12 @@ function calculate_NematodeRisk(dailyTich, measurements, parameters) {
     if (!hostEntry) continue;
     const hostS = Number(hostEntry.susceptibility) || 0;
     if (hostS <= 0) continue;
+    const _lab = _sagNemLab(parameters?.nematode_field_history, measurements?.now, Number(spec.observed_evidence?.clean_sample_quiet_days) || 90);
     const st = _sagSoilTempRead(measurements);
+    if (st.v === null && _lab?.card) {   // T-NEMLAB-01: το αποτέλεσμα του εργαστηρίου δεν χρειάζεται αισθητήρα
+      indicators.push({ variable: 'fir_message_' + speciesKey, value: _lab.card.value, metadata: { color: _lab.card.color, text: _lab.card.text } });
+      continue;
+    }
     if (st.v === null) {   // T-NOSILENT-CARD-01: κάρτα, όχι σιωπή
       indicators.push({ variable: 'fir_message_' + speciesKey, value: 'Μη διαθέσιμο', metadata: { color: 'grey',
         text: 'Νηματώδεις: χωρίς μέτρηση θερμοκρασίας εδάφους η εξέλιξη των γενεών δεν υπολογίζεται.' } });
@@ -10058,7 +10082,7 @@ function calculate_NematodeRisk(dailyTich, measurements, parameters) {
       ? ((_wM * moistureFrac + _wEC * ECMod) / Math.max(1e-6, _wM + _wEC))
       : (_wM * moistureFrac + _wPH * pHMod + _wEC * ECMod);
     // Ανθεκτική ποικιλία (γονίδιο Mi-1.2 καταρρέει σε ζεστό έδαφος)
-    const fh = parameters?.nematode_field_history || {};
+    const fh = _lab?.found ? { ...parameters.nematode_field_history, prior_infestation_last_3_years: true } : (parameters?.nematode_field_history || {});   // T-NEMLAB-01
     let resistanceFactor = 1.0;
     if (fh.resistant_cultivar_planted === true) {
       const resCfg = spec.resistant_cultivar || {};
@@ -10119,12 +10143,15 @@ function calculate_NematodeRisk(dailyTich, measurements, parameters) {
         + (_populated < _histFields.length ? 'Συμπληρώστε στη φόρμα ρυθμίσεων τις ερωτήσεις για τους νηματώδεις. ' : '')
         + 'Για σίγουρη απάντηση στείλτε δείγμα εδάφους και ριζών σε εργαστήριο.';
     }
-    const color = _SAG_NEM_TIER_COLOR[tier] || 'grey';
+    if (_lab && !_lab.card && !_lab.found && tier === 'sample_now')
+      text += ' Το τελευταίο δείγμα (' + _lab.on + ') ήταν καθαρό, αλλά πέρασαν ' + _lab.days + ' ημέρες.';
+    if (_lab?.card) text = _lab.card.text;
+    const color = _lab?.card ? _lab.card.color : (_SAG_NEM_TIER_COLOR[tier] || 'grey');
     const firNorm = parseFloat((riskScore / 100).toFixed(4));
     indicators.push({ variable: 'fir_' + speciesKey, value: firNorm,
       metadata: { color: color, pathogen_type: 'nematode', tier: tier, skip_peak_latch: true } });
     indicators.push({ variable: 'fir_message_' + speciesKey,
-      value: _insufficient ? 'Νηματώδεις: δεν αρκούν τα στοιχεία' : (_SAG_NEM_TIER_VALUE[tier] || _SAG_NEM_TIER_VALUE.informational),
+      value: _lab?.card ? _lab.card.value : _insufficient ? 'Νηματώδεις: δεν αρκούν τα στοιχεία' : (_SAG_NEM_TIER_VALUE[tier] || _SAG_NEM_TIER_VALUE.informational),
       metadata: { color: color, text: text, confidence: confidence } });
   }
   return indicators;

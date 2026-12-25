@@ -1,4 +1,4 @@
-# T-NEMLAB-01 · δήλωση αποτελέσματος δείγματος νηματωδών: φόρμα (v31) → συγχρονισμός (v19) → πυρήνας (v50.207).
+# T-NEMLAB-01 · δήλωση αποτελέσματος δείγματος νηματωδών: φόρμα (v31) → συγχρονισμός (v20) → πυρήνας (v50.207).
 #   Καθαρό δείγμα: η κάρτα ησυχάζει 90 ημέρες από την ημερομηνία του δείγματος, μετά επιστρέφει. Βρέθηκαν: η κάρτα το λέει και δεν ξαναζητά δείγμα.
 #   ΔΕΝ αλλάζει: όρια, βάρη, μετρητής γενεών, καμία άλλη ασθένεια, άρδευση. Αγρός χωρίς δήλωση: ίδιο αποτέλεσμα με πριν.
 # Χρήση: python -X utf8 patch_nemlab.py <ρίζα αποθετηρίου> <φάκελος εξόδου>. Δεν γράφει ποτέ πάνω στην είσοδο.
@@ -51,8 +51,8 @@ s = sub(s, "  /* v27 · T-DEPTH1-02: δύο βάθη → το βαθύ", '''  /*
 save(P, s, c)
 # ── ΣΥΓΧΡΟΝΙΣΜΟΣ ──
 P = 'analysis/setFieldParametersFromDeviceData.js'; s, c = load(P)
-s = sub(s, '** v18 · 3/11/2026 — T-ZONES-01', '** v19 · 25/12/2026 — T-NEMLAB-01: +nem_lab_result, nem_lab_date (φόρμα v31· πυρήνας v50.207).\n** v18 · 3/11/2026 — T-ZONES-01')
-s = sub(s, '  "nem_found_3yr", "nem_solarization_12mo", "nem_resistant_cultivar",\n', '  "nem_found_3yr", "nem_solarization_12mo", "nem_resistant_cultivar",\n  "nem_lab_result", "nem_lab_date",   /* v19 · T-NEMLAB-01: αποτέλεσμα δείγματος */\n')
+s = sub(s, '** v18 · 3/11/2026 — T-ZONES-01', '** v20 · 25/12/2026 — T-NEMLAB-01: +nem_lab_result, nem_lab_date (φόρμα v31· πυρήνας v50.207).\n** v18 · 3/11/2026 — T-ZONES-01')
+s = sub(s, '  "nem_found_3yr", "nem_solarization_12mo", "nem_resistant_cultivar",\n', '  "nem_found_3yr", "nem_solarization_12mo", "nem_resistant_cultivar",\n  "nem_lab_result", "nem_lab_date",   /* v20 · T-NEMLAB-01: αποτέλεσμα δείγματος */\n')
 save(P, s, c)
 # ── ΠΥΡΗΝΑΣ ──
 P = 'analysis/runPerTich.js'; s, c = load(P); assert c

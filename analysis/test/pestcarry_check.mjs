@@ -10,7 +10,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const KPATH = path.join(here, "..", "runPerTich.js");
 const ARGS = process.argv.slice(2); const arg = (n) => { const a = ARGS.find(x => x.startsWith("--" + n + "=")); return a ? a.slice(n.length + 3) : null; };
 const rd = (p) => fs.readFileSync(p, "utf8").replace(/\r\n/g, "\n");
-const repo = rd(KPATH); const repoIs205 = repo.includes("const SAG_KERNEL_VERSION = 'v50.206 · 2026-12-25';");
+const repo = rd(KPATH); const repoIs205 = repo.includes("const SAG_KERNEL_VERSION = 'v50.207 · 2026-12-25';");
 const PREP = arg("prep") ? rd(arg("prep")) : (repoIs205 ? repo : null);
 if (!PREP) { console.log("pestcarry_check: ο πυρήνας του αποθετηρίου δεν είναι v50.205 και δεν δόθηκε --prep · τίποτα προς έλεγχο · ΕΠΙΤΥΧΙΑ"); process.exit(0); }
 const BASE = arg("base") ? rd(arg("base")) : (repoIs205 ? null : repo);
@@ -45,7 +45,7 @@ function suite(core, label) {
   const tomPests = []; for (const cat of ["insects", "mites"]) for (const [k, p] of Object.entries(K.PATHOGEN_PROFILE[cat] || {}))
     if (p.pestBaseTemp != null && (p.crops || []).some(c => c.cultivation_type === "tomato" && c.cultivation_type_general === "vegetableCrops")) tomPests.push(k);
   const inEx = tomPests.filter(k => EX.includes(k)), notEx = tomPests.filter(k => !EX.includes(k));
-  ok(K.SAG_KERNEL_VERSION === "v50.206 · 2026-12-25", label + "Κ0 έκδοση (" + K.SAG_KERNEL_VERSION + ")");
+  ok(K.SAG_KERNEL_VERSION === "v50.207 · 2026-12-25", label + "Κ0 έκδοση (" + K.SAG_KERNEL_VERSION + ")");
   ok(inEx.includes("tuta_absoluta") && inEx.length >= 2, label + "Κ0β η ντομάτα έχει είδη θερμοκηπίου (" + inEx.join(",") + ")");
   const acc = {}; for (const k of tomPests) acc[k] = 3000;
   // Κ1 καλυμμένος, αλλαγή έτους: τα είδη θερμοκηπίου κρατούν το άθροισμα, τα άλλα μηδενίζουν
@@ -123,7 +123,7 @@ const MUT = [
   ["m3 ξανά μηδενισμός", "            prevAcc = Number(_rawPrevAcc) || 0;\n            _pestCarried.push(pathogenKey);", "            prevAcc = 0;\n            _pestCarried.push(pathogenKey);"],
   ["m4 χωρίς δείκτη", "            _pestCarried.push(pathogenKey);\n", ""],
   ["m5 κράτημα και χωρίς αλλαγή έτους... σπορά", "if (_rolled && !_virgin && _sagPestCarriesYear(pathogenKey)) {", "if (_rolled && _sagPestCarriesYear(pathogenKey)) {"],
-  ["m6 παλιά έκδοση", "const SAG_KERNEL_VERSION = 'v50.206 · 2026-12-25'", "const SAG_KERNEL_VERSION = 'v50.204 · 2026-12-25'"],
+  ["m6 παλιά έκδοση", "const SAG_KERNEL_VERSION = 'v50.207 · 2026-12-25'", "const SAG_KERNEL_VERSION = 'v50.204 · 2026-12-25'"],
   ["m7 κάρτα χωρίς τον κανόνα", "_phTemp, _phRh, _sagPestCarriesYear(pathogenKey));", "_phTemp, _phRh);"],
   ["m8 πύλη «Δεν ξεκίνησε» ξανά", "const seasonStarted = alwaysActive === true || acc >= 0.5 * firstMs;", "const seasonStarted = acc >= 0.5 * firstMs;"],
   ["m9 φύτευση χωρίς μηδενισμό", "            prevAcc = 0;\n            _pestReplantedList.push(pathogenKey);", "            prevAcc = Number(_rawPrevAcc) || 0;\n            _pestReplantedList.push(pathogenKey);"],
