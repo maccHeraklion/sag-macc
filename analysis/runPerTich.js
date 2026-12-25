@@ -5,7 +5,8 @@ var import_sdk = require("@tago-io/sdk");
 const moment = require('moment-timezone');
 
 // ═══ ΕΚΔΟΣΗ ΠΥΡΗΝΑ — ενημερώνεται ΜΟΝΟ εδώ, σε κάθε νέα έκδοση ═══
-const SAG_KERNEL_VERSION = 'v50.205 · 2026-12-25';   // T-PESTCARRY-01: είδη θερμοκηπίου σε καλυμμένο αγρό — βαθμοημέρες από φύτευση σε φύτευση, όχι από 1/1
+const SAG_KERNEL_VERSION = 'v50.206 · 2026-12-25';   // T-NEMTIER-01: κάρτα νηματωδών — ψηλός βαθμός δεν γίνεται πια «καμία ένδειξη»
+// Προηγούμενη: 'v50.205 · 2026-12-25';   // T-PESTCARRY-01: είδη θερμοκηπίου σε καλυμμένο αγρό — βαθμοημέρες από φύτευση σε φύτευση, όχι από 1/1
 // Προηγούμενη: 'v50.204 · 2026-12-25';   // T-LEAFBAND-01: σκιώδης δείκτης ζώνης 10–15 % και βραδινής διαβροχής (μόνο νέος εσωτερικός δείκτης leaf_band_shadow, μόνο σε καλυμμένους)
 // Προηγούμενη: 'v50.203 · 2026-12-24';   // SC-0056 · T-DRYAIR-01: σκιώδης δείκτης «ξηρός αέρας» (μόνο νέα μεταβλητή dryair_shadow)
 // Προηγούμενη: 'v50.202 · 2026-12-24';   // SC-0049: μόνο διατύπωση στην κάρτα «Αξιοπιστία μετρήσεων»
@@ -6480,11 +6481,12 @@ function getFieldParameters(field) {
     const _nfh = {};
     if (_nemRaw === 'yes' || _nemRaw === 'ναι') _nfh.prior_infestation_last_3_years = true;
     else if (_nemRaw === 'no' || _nemRaw === 'όχι' || _nemRaw === 'οχι') _nfh.prior_infestation_last_3_years = false;
-    if (String(configuration.nem_solarization_12mo ?? '').trim().toLowerCase() === 'true'
-        || String(configuration.nem_solarization_12mo ?? '').trim().toLowerCase() === 'yes')
-      _nfh.solarization_applied_last_12mo = true;
+    const _solRaw = String(configuration.nem_solarization_12mo ?? '').trim().toLowerCase();
+    if (_solRaw === 'true' || _solRaw === 'yes') _nfh.solarization_applied_last_12mo = true;
+    else if (_solRaw === 'false' || _solRaw === 'no') _nfh.solarization_applied_last_12mo = false;   // T-NEMTIER-01: το «Όχι» είναι απάντηση
     const _resRaw = String(configuration.nem_resistant_cultivar ?? '').trim().toLowerCase();
     if (_resRaw === 'true' || _resRaw === 'yes') _nfh.resistant_cultivar_planted = true;
+    else if (_resRaw === 'false' || _resRaw === 'no') _nfh.resistant_cultivar_planted = false;   // T-NEMTIER-01
     if (Object.keys(_nfh).length) configuration.nematode_field_history = _nfh;
   }
   configuration.name = name;
@@ -9932,7 +9934,11 @@ function _classifyNematodeTier(score, tiers) {
 function _applyConfidenceGate(tier, confidence, policy) {
   const pl = policy?.[confidence];
   if (!pl || !Array.isArray(pl.allowed_tiers)) return tier;
-  return pl.allowed_tiers.includes(tier) ? tier : (pl.allowed_tiers[0] || 'informational');
+  // T-NEMTIER-01: το ψηλότερο επιτρεπτό που ΔΕΝ ξεπερνά το σκαλί του βαθμού. Πριν επέλεγε το πρώτο της λίστας, δηλαδή το
+  // χαμηλότερο: βαθμός 82 ή 100 με «μέτρια» βεβαιότητα έδινε «καμία ένδειξη», ενώ ο βαθμός 70 «πάρτε δείγμα εδάφους».
+  const _order = ['informational', 'watch', 'sample_now', 'action_required'];
+  for (let i = _order.indexOf(tier); i >= 0; i--) if (pl.allowed_tiers.includes(_order[i])) return _order[i];
+  return 'informational';
 }
 const _SAG_NEM_TIER_COLOR = { action_required: 'red', sample_now: 'orange', watch: 'blue', informational: 'grey' };
 const _SAG_NEM_TIER_VALUE = {
@@ -10090,7 +10096,10 @@ function calculate_NematodeRisk(dailyTich, measurements, parameters) {
     const _histFields = ['prior_infestation_last_3_years', 'solarization_applied_last_12mo', 'resistant_cultivar_planted'];
     const _populated = _histFields.filter(k => fh[k] != null).length;
     const confidence = (sScore + (_populated >= 3 ? 2 : _populated >= 1 ? 1 : 0)) >= 3 ? 'medium' : 'low';
+    const _rawTier = tier;
     tier = _applyConfidenceGate(tier, confidence, spec.confidence_emission_policy);
+    // T-NEMTIER-01: «δεν ξέρω» δεν είναι «καμία ένδειξη». Ο βαθμός δείχνει κάτι, τα στοιχεία δεν αρκούν για να ειπωθεί πόσο.
+    const _insufficient = confidence === 'low' && tier === 'informational' && _rawTier !== 'informational';
     // Μήνυμα
     const season = (() => { const m = new Date(measurements?.now || Date.now()).getMonth() + 1;
       return (m === 12 || m <= 2) ? 'winter' : m <= 5 ? 'spring' : m <= 8 ? 'summer' : 'autumn'; })();
@@ -10105,12 +10114,17 @@ function calculate_NematodeRisk(dailyTich, measurements, parameters) {
           + (days === 1 ? ' ημέρα.' : ' ημέρες.');
       }
     }
+    if (_insufficient) {
+      text = 'Νηματώδεις: πιθανός αυξημένος κίνδυνος, αλλά τα στοιχεία του αγρού δεν αρκούν για εκτίμηση. '
+        + (_populated < _histFields.length ? 'Συμπληρώστε στη φόρμα ρυθμίσεων τις ερωτήσεις για τους νηματώδεις. ' : '')
+        + 'Για σίγουρη απάντηση στείλτε δείγμα εδάφους και ριζών σε εργαστήριο.';
+    }
     const color = _SAG_NEM_TIER_COLOR[tier] || 'grey';
     const firNorm = parseFloat((riskScore / 100).toFixed(4));
     indicators.push({ variable: 'fir_' + speciesKey, value: firNorm,
       metadata: { color: color, pathogen_type: 'nematode', tier: tier, skip_peak_latch: true } });
     indicators.push({ variable: 'fir_message_' + speciesKey,
-      value: _SAG_NEM_TIER_VALUE[tier] || _SAG_NEM_TIER_VALUE.informational,
+      value: _insufficient ? 'Νηματώδεις: δεν αρκούν τα στοιχεία' : (_SAG_NEM_TIER_VALUE[tier] || _SAG_NEM_TIER_VALUE.informational),
       metadata: { color: color, text: text, confidence: confidence } });
   }
   return indicators;
@@ -10660,6 +10674,7 @@ function calculate_FIR(hourTich, dailyTich, measurements, ipsiLast, parameters) 
       const category = PATHOGEN_PROFILE[categoryKey] ?? {};
       for (const [pKey, pth] of Object.entries(category)) {
         if (!Array.isArray(pth.crops) || !pth.crops.some(_match)) continue;
+        if (pth.type === 'Soil_Phenology_DD') continue;   // T-NEMTIER-01: δική τους ημερήσια κάρτα, χωρίς μέτρηση αέρα
         out.push({ variable: `fir_message_${pKey}`, value: 'Μη διαθέσιμο',
           metadata: { color: 'grey', text: reason } });
       }

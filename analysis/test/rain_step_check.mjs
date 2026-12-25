@@ -55,7 +55,7 @@ async function run(srcAn, srcCore) {
   let A, KH;
   try { A = load(srcAn); KH = loadCoreHelper(srcCore); } catch (e) { return ["φόρτωση: " + e.message]; }
   ok(A.RAIN_VERSION === "v34.6 · 2026-12-10", "S0 έκδοση βροχής " + A.RAIN_VERSION);
-  ok(srcCore.includes("const SAG_KERNEL_VERSION = 'v50.205 · 2026-12-25';"), "S0 έκδοση πυρήνα v50.197");
+  ok(srcCore.includes("const SAG_KERNEL_VERSION = 'v50.206 · 2026-12-25';"), "S0 έκδοση πυρήνα v50.197");
   const H = A._sagRateStepFactor;
   if (typeof H !== "function") return f.concat(["ο βοηθός δεν εξάγεται από την ανάλυση"]);
 
