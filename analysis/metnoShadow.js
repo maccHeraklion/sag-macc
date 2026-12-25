@@ -62,6 +62,12 @@ function metUrl(lat, lon, alt) {
   if (typeof alt === "number" && Number.isFinite(alt)) u += "&altitude=" + Math.round(alt);
   return u;
 }
+/** Στο node-rt2025 οι ρυθμίσεις της ανάλυσης έρχονται ως JSON στο T_ANALYSIS_ENV ([{key,value}] ή {key:value}), όχι στο process.env. */
+function settings(env) {
+  let o = {};
+  try { const e = JSON.parse(env.T_ANALYSIS_ENV || "null"); if (Array.isArray(e)) for (const x of e) { if (x && x.key) o[x.key] = x.value; } else if (e && typeof e === "object") o = e; } catch (_) { o = {}; }
+  return { ...env, ...o, T_ANALYSIS_TOKEN: env.T_ANALYSIS_TOKEN, T_ANALYSIS_DATA: env.T_ANALYSIS_DATA };
+}
 const isDry = (env) => { try { const s = JSON.parse(env.T_ANALYSIS_DATA || "null"), o = Array.isArray(s) ? s[0] : s; return !!o && String(o.dry) === "true"; } catch (_) { return false; } };
 /** null = επιτρέπεται να τρέξει· αλλιώς ο λόγος που δεν τρέχει. */
 function blocked(env, nowMs) {
@@ -101,8 +107,8 @@ async function metGet(url, ua) {
   if (r.status === 203) console.log("ΠΡΟΣΟΧΗ|το MET δηλώνει ότι η έκδοση της υπηρεσίας καταργείται (203)");
   return r.json();
 }
-async function run(env, nowMs, log = console.log, gap = MET_GAP_MS) {
-  const why = blocked(env, nowMs); if (why) { log("ΔΕΝ ΕΤΡΕΞΕ|" + why); return { wrote: 0, why }; }
+async function run(rawEnv, nowMs, log = console.log, gap = MET_GAP_MS) {
+  const env = settings(rawEnv), why = blocked(env, nowMs); if (why) { log("ΔΕΝ ΕΤΡΕΞΕ|" + why); return { wrote: 0, why }; }
   const token = env.T_ANALYSIS_TOKEN, ua = String(env.METNO_USER_AGENT).trim(), dry = isDry(env);
   const prev = ((await tago(token, `/device/${STORE}/data?variables[]=${VAR}&qty=1`)) || [])[0];
   if (prev && nowMs - Date.parse(prev.time) < MIN_GAP_H * H) { log("ΠΑΡΑΛΕΙΨΗ|υπάρχει συλλογή νεότερη από " + MIN_GAP_H + " ώρες"); return { wrote: 0, why: "gap" }; }
