@@ -1,13 +1,13 @@
-// SAG — DEPLOY PROBE · SC-0065 (T-CONTROL-01): σελίδα «Κέντρο Διαχείρισης» (2η έκδοση· η 1η ανέβηκε 11:10 UTC μαζί με το ημερολόγιο). Δεν αγγίζει πυρήνα.
+// SAG — DEPLOY PROBE · SC-0065 (T-CONTROL-01): σελίδα «Κέντρο Διαχείρισης» (3η έκδοση· η 1η ανέβηκε 11:10 UTC μαζί με το ημερολόγιο). Δεν αγγίζει πυρήνα.
 // Χωρίς scope = DRY RUN· {dry:false} = ανέβασμα. Η πρώτη ασυμφωνία σταματά τα επόμενα.
 const zlib = require("zlib"), crypto = require("crypto");
 const TOKEN = process.env.T_ANALYSIS_TOKEN, API = "https://api.us-e1.tago.io";
 const PUB = "https://api.tago.io/file/67934c48e8e573000ae5964b/";
-const RAW = "https://raw.githubusercontent.com/maccHeraklion/sag-macc/155498d92b33f77fafd97cd47a32f22a17be082f/";
+const RAW = "https://raw.githubusercontent.com/maccHeraklion/sag-macc/c6e8a416defc372c102f4dadee4f43d3290e77f9/";
 let DRY = true;
 try { const s = JSON.parse(process.env.T_ANALYSIS_DATA || "null"), o = Array.isArray(s) ? s[0] : s; if (o && String(o.dry) === "false") DRY = false; } catch (e) { /* dry */ }
 const TASKS = [
-  { file: "html_files/control-center.html", ct: "text/html", path: "custom_html_files/control-center.html", eol: "\n", want: "b05523614ca89bf28d6234e9066fc43366160f711ea7933fcca2742868458735", before: "e74b2ade6509c65bd4facdbe610151241aaade4fac10da2e173bc3b8980b254d" },
+  { file: "html_files/control-center.html", ct: "text/html", path: "custom_html_files/control-center.html", eol: "\n", want: "800659581ca6762251cd84d21fcc0a7ae15812f6b62063c59f10500af07de56f", before: "b05523614ca89bf28d6234e9066fc43366160f711ea7933fcca2742868458735" },
 ];
 const sha = (b) => crypto.createHash("sha256").update(b).digest("hex"), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function api(path, body) {
