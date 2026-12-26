@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="el">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Τι λείπει από κάθε αγρό</title>
+<!--
+  T-SETUPGAPS-01 (26/12/2026) · ΜΟΝΟ προβολή, μόνο για το γραφείο. Διαβάζει consumption_chunk / consumption_summary από τη
+  «SAG Εποπτεία», που γράφει μία φορά την ημέρα το consumptionDaily (πεδίο g κάθε αγρού = κωδικοί). Δεν στέλνει τίποτα πίσω.
+  Το αρχείο είναι δημόσιο (TagoIO Files): ΔΕΝ περιέχει ονόματα ή στοιχεία πελατών, όλα έρχονται από τα δεδομένα.
+-->
+<style>
+:root{ --bg:#f7f9fc; --ink:#1a2b3c; --muted:#5d6b7a; --line:#e3eaf1; --card:#fff; --red:#b3261e; --red-bg:#fdecea; --or:#8a4a0c; --or-bg:#fdf1e6; --gr:#4a5866; --gr-bg:#eef2f6; --ok:#1b6e34; --ok-bg:#e8f7eb; --blue:#2f6feb; }
+*{box-sizing:border-box}
+body{margin:0; padding:16px; background:var(--bg); color:var(--ink); font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif; font-size:14px; line-height:1.45; min-height:100vh; overflow-y:auto}
+.wrap{max-width:1200px; margin:0 auto}
+h1{font-size:20px; margin:0 0 4px} .sub{color:var(--muted); font-size:13px; margin:0 0 12px}
+.tiles{display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:10px; margin-bottom:12px}
+.tile{background:var(--card); border:1px solid var(--line); border-radius:12px; padding:10px 14px}
+.tile b{display:block; font-size:24px; line-height:1.2} .tile span{color:var(--muted); font-size:12.5px}
+.bar{display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:10px}
+.seg{display:flex} .seg button{border:1px solid var(--line); background:var(--card); padding:8px 14px; cursor:pointer; font:inherit; font-size:13.5px; color:var(--ink)}
+.seg button:first-child{border-radius:8px 0 0 8px} .seg button:last-child{border-radius:0 8px 8px 0; border-left:0}
+.seg button[aria-pressed=true]{background:var(--blue); color:#fff; border-color:var(--blue)}
+input[type=search]{border:1px solid var(--line); border-radius:8px; padding:8px 10px; min-width:200px; flex:1; max-width:340px; font:inherit; font-size:13.5px}
+details{background:var(--card); border:1px solid var(--line); border-radius:12px; margin-bottom:8px}
+summary{padding:10px 14px; cursor:pointer; list-style:none; display:flex; gap:6px 12px; flex-wrap:wrap; align-items:center}
+summary::-webkit-details-marker{display:none} summary:focus-visible,button:focus-visible{outline:2px solid var(--blue); outline-offset:2px}
+.nm{font-weight:650; min-width:210px} .nm small{display:block; font-weight:400; color:var(--muted); font-size:12px}
+.chips{display:flex; gap:5px; flex-wrap:wrap; flex:1}
+.chip{padding:2px 8px; border-radius:7px; font-size:12.5px; white-space:nowrap}
+.t1{background:var(--red-bg); color:var(--red)} .t2{background:var(--or-bg); color:var(--or)} .t3{background:var(--gr-bg); color:var(--gr)} .t0{background:var(--ok-bg); color:var(--ok)}
+.body{padding:0 14px 12px} .it{border-top:1px solid var(--line); padding:9px 0} .it p{margin:3px 0 0} .it .k{color:var(--muted)}
+.empty{padding:28px; text-align:center; color:var(--muted); background:var(--card); border:1px solid var(--line); border-radius:12px}
+.legend{display:flex; gap:6px 14px; flex-wrap:wrap; font-size:12.5px; color:var(--muted); margin-bottom:12px} .legend .chip{margin-right:4px}
+@media(max-width:560px){ body{padding:10px} .nm{min-width:100%} .chip{white-space:normal} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Τι λείπει από κάθε αγρό</h1>
+  <p class="sub" id="sub">Φόρτωση…</p>
+  <div class="tiles" id="tiles"></div>
+  <div class="legend">
+    <span><span class="chip t1">κόκκινο</span>χωρίς αυτό δεν βγαίνει ποσότητα νερού</span>
+    <span><span class="chip t2">πορτοκαλί</span>ο υπολογισμός γίνεται με τυπική ή λάθος τιμή</span>
+    <span><span class="chip t3">γκρι</span>μικρή ή καμία αλλαγή στη συμβουλή</span>
+  </div>
+  <div class="bar">
+    <div class="seg"><button data-v="fld" aria-pressed="true">Ανά αγρό</button><button data-v="itm" aria-pressed="false">Ανά στοιχείο</button></div>
+    <input type="search" id="q" placeholder="Αναζήτηση αγρού ή πελάτη…" aria-label="Αναζήτηση αγρού ή πελάτη" />
+  </div>
+  <div id="out"></div>
+</div>
+<script src="https://admin.tago.io/dist/custom-widget.min.js"></script>
+<script>
+/* κωδικός: [βαρύτητα 1-3, σύντομο όνομα, τι κάνει σήμερα το σύστημα, τι χρειάζεται] */
+var ITEMS = {
+  noconf:   [1, 'καμία ρύθμιση', 'Δεν υπολογίζεται τίποτα για τον αγρό: ούτε άρδευση ούτε ασθένειες.', 'Συμπληρώστε τη φόρμα ρυθμίσεων από την αρχή.'],
+  nocrop:   [1, 'καλλιέργεια', 'Ο αγρός αντιμετωπίζεται ως σταθμός μετρήσεων, χωρίς καμία συμβουλή.', 'Δηλώστε την καλλιέργεια. Αν ο αγρός έχει μόνο όργανα, δηλώστε τον «μόνο μετρήσεις».'],
+  area:     [1, 'έκταση', 'Δεν υπολογίζεται ποσότητα νερού.', 'Ρωτήστε τον παραγωγό πόσα τετραγωνικά ποτίζει, όχι πόσο είναι όλο το κτήμα.'],
+  sys:      [1, 'σύστημα άρδευσης', 'Την ημέρα που χρειάζεται πότισμα δεν βγαίνει ποσότητα νερού.', 'Ρωτήστε αν ποτίζει με σταλάκτες, μικροεκτοξευτήρες ή καταιονισμό.'],
+  water:    [1, 'ποιότητα νερού', 'Την ημέρα που χρειάζεται πότισμα δεν βγαίνει ποσότητα νερού.', 'Δηλώστε την κατηγορία του νερού στη φόρμα.'],
+  baddate:  [2, 'λάθος ημερομηνία', 'Η ημερομηνία έναρξης δεν διαβάζεται, ή είναι πάνω από έναν χρόνο στο μέλλον. Το στάδιο της καλλιέργειας μετριέται από προκαθορισμένη ημερομηνία.', 'Ανοίξτε τη φόρμα και ξαναγράψτε την ημερομηνία. Προσέξτε το έτος.'],
+  date:     [2, 'ημερομηνία φύτευσης ή σποράς', 'Το στάδιο μετριέται από μια προκαθορισμένη ημερομηνία, συνήθως την 1η Ιανουαρίου. Από το στάδιο εξαρτώνται το βάθος ρίζας και το νερό.', 'Ρωτήστε τον παραγωγό πότε φύτεψε ή έσπειρε.'],
+  olddate:  [2, 'παλιά ημερομηνία φύτευσης', 'Ετήσια καλλιέργεια με ημερομηνία πριν από περισσότερους από 13 μήνες. Μάλλον έχει αλλάξει η καλλιέργεια και το στάδιο είναι λάθος.', 'Ρωτήστε τι υπάρχει σήμερα στον αγρό και πότε φυτεύτηκε.'],
+  soil:     [2, 'τύπος εδάφους', 'Τα όρια υγρασίας υπολογίζονται σαν να είναι το έδαφος πηλώδες.', 'Δηλώστε τον τύπο εδάφους, κατά προτίμηση από ανάλυση.'],
+  emit:     [2, 'παροχή και αποστάσεις σταλακτών', 'Το μέρος του εδάφους που βρέχεται υπολογίζεται με τυπική τιμή για στάγδην άρδευση, άρα και τα λίτρα.', 'Ρωτήστε παροχή σταλάκτη, απόσταση ανάμεσα στους σταλάκτες και ανάμεσα στις γραμμές.'],
+  rate:     [2, 'ρυθμός άρδευσης', 'Οι ώρες ποτίσματος υπολογίζονται με τυπικό ρυθμό, ή δεν γράφονται. Τα λίτρα δεν αλλάζουν.', 'Συμπληρώστε παροχή και αποστάσεις στη φόρμα· ο ρυθμός βγαίνει από αυτά.'],
+  cropareas:[2, 'έκταση κάθε καλλιέργειας', 'Ο αγρός έχει πολλές καλλιέργειες και η ποσότητα κάθε μίας υπολογίζεται για όλη την έκταση.', 'Δηλώστε τα τετραγωνικά που πιάνει κάθε καλλιέργεια.'],
+  ecw:      [2, 'μετρημένη αγωγιμότητα νερού', 'Το επιπλέον νερό για την ξέπλυση των αλάτων υπολογίζεται με τυπική τιμή της κατηγορίας νερού.', 'Μετρήστε το νερό με φορητό αγωγιμόμετρο και γράψτε την τιμή στη φόρμα.'],
+  depth:    [2, 'βάθος αισθητήρων εδάφους', 'Όπου λείπει το βάθος, θεωρείται 20 εκατοστά για τον ρηχό και 50 για τον βαθύ αισθητήρα.', 'Ρωτήστε τον τεχνικό σε τι βάθος μπήκε κάθε αισθητήρας.'],
+  depthorder:[2, 'βάθη αισθητήρων ανάποδα ή ίδια', 'Ο ρηχός αισθητήρας έχει δηλωθεί στο ίδιο βάθος με τον βαθύ ή πιο κάτω, οπότε η υγρασία κάθε βάθους μπορεί να μετρά με λάθος βάρος.', 'Ελέγξτε με τον τεχνικό ποιος αισθητήρας είναι σε ποιο βάθος.'],
+  cover:    [2, 'θερμοκήπιο ή ύπαιθρος', 'Ο αγρός θεωρείται ύπαιθρος: μετρά βροχή και αέρα.', 'Δηλώστε στη φόρμα αν η καλλιέργεια είναι καλυμμένη.'],
+  trans:    [2, 'φως που περνά το κάλυμμα', 'Θεωρείται ότι περνά το 65% του φωτός.', 'Δηλώστε την τιμή του καλύμματος από τον προμηθευτή.'],
+  position: [2, 'θέση στη φόρμα', 'Χρησιμοποιείται η θέση που γράφτηκε όταν δημιουργήθηκε ο αγρός ή, αν δεν υπάρχει, γεωγραφικό πλάτος Κρήτης.', 'Βάλτε το σημάδι στον χάρτη της φόρμας.'],
+  posdiff:  [3, 'δύο διαφορετικές θέσεις', 'Η θέση της φόρμας απέχει πάνω από 2 χιλιόμετρα από τη θέση που γράφτηκε όταν δημιουργήθηκε ο αγρός.', 'Βρείτε ποια είναι η σωστή και αποθηκεύστε ξανά τη φόρμα.'],
+  dateperennial:[3, 'ημερομηνία έναρξης περιόδου', 'Στις πολυετείς καλλιέργειες η περίοδος αρχίζει την 1η Ιανουαρίου, αν δεν δηλωθεί άλλη ημερομηνία.', 'Δηλώστε την ημερομηνία στη φόρμα, αν διαφέρει.'],
+  elev:     [3, 'υψόμετρο', 'Θεωρείται 100 μέτρα. Η επίδραση στο νερό είναι μικρή.', 'Συμπληρώστε το υψόμετρο στη φόρμα.'],
+  plants:   [3, 'αριθμός φυτών', 'Τα λίτρα δεν αλλάζουν. Δεν μπορεί να ελεγχθεί αν τα λίτρα ανά φυτό είναι λογικά.', 'Ρωτήστε πόσα φυτά υπάρχουν.'],
+  purpose:  [3, 'σκοπός εγγραφής', 'Χωρίς δήλωση θεωρείται αγρός με καλλιέργεια. Η συμβουλή δεν αλλάζει.', 'Το συμπληρώνει το γραφείο, όχι ο παραγωγός.']
+};
+var S = { rows:{}, fld:[], time:null, view:'fld', q:'', open:{} };
+function $(id){ return document.getElementById(id); }
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]; }); }
+function fold(s){ return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ς/g, 'σ'); }
+function item(c){ return ITEMS[c] || [3, c, 'Νέος κωδικός που δεν γνωρίζει η σελίδα.', '']; }
+function when(iso){ var d = new Date(iso); return isFinite(d) ? d.toLocaleString('el-GR', { hour12:false, day:'numeric', month:'numeric', year:'numeric', hour:'2-digit', minute:'2-digit', timeZone:'Europe/Athens' }) + ' ώρα Ελλάδας' : '—'; }
+/* κρατάμε τη νεότερη ΠΛΗΡΗ ομάδα, όπως η καρτέλα «Κατανάλωση» */
+function ingest(rows){
+  rows.forEach(function(r){ if (r && (r.variable === 'consumption_chunk' || r.variable === 'consumption_summary')) S.rows[r.id || (r.variable + '|' + r.group + '|' + r.value)] = r; });
+  var G = {}; Object.keys(S.rows).forEach(function(k){ var r = S.rows[k], g = String(r.group || ''); if (!g) return; var o = G[g] || (G[g] = { p:{}, sum:null });
+    if (r.variable === 'consumption_summary') o.sum = r; else o.p[Number(r.metadata && r.metadata.part)] = r; });
+  Object.keys(G).sort(function(a, b){ return Number(b) - Number(a); }).some(function(g){ var o = G[g]; if (!o.sum) return false; var n = Number(o.sum.metadata && o.sum.metadata.parts) || 0, L = [];
+    for (var i = 0; i < n; i++) { if (!o.p[i]) return false; var md = o.p[i].metadata || {}; if (md.kind === 'fld') L = L.concat(md.items || []); }
+    S.fld = L; S.time = o.sum.time; return true; });
+}
+function cnt(f, t){ return (f.g || []).filter(function(c){ return item(c)[0] === t; }).length; }
+function chips(g){ return g.slice().sort(function(a, b){ return item(a)[0] - item(b)[0]; }).map(function(c){ return '<span class="chip t' + item(c)[0] + '">' + esc(item(c)[1]) + '</span>'; }).join(''); }
+function card(key, head, body){ return '<details data-k="' + esc(key) + '"' + (S.open[key] ? ' open' : '') + '><summary>' + head + '</summary><div class="body">' + body + '</div></details>'; }
+function render(){
+  var A = S.fld.filter(function(f){ return Array.isArray(f.g); }), M = S.fld.filter(function(f){ return f.pp; }), E = S.fld.filter(function(f){ return f.ge; });
+  if (!A.length && !M.length){ $('sub').textContent = 'Δεν υπάρχει ακόμη ημερήσια εικόνα. Γράφεται κάθε πρωί γύρω στις 6.'; $('tiles').innerHTML = ''; $('out').innerHTML = '<div class="empty">Δεν υπάρχουν στοιχεία.</div>'; return; }
+  $('sub').textContent = 'Εικόνα της ' + when(S.time) + '. Ό,τι διορθώνεται στη φόρμα φαίνεται εδώ το επόμενο πρωί.' + (E.length ? ' Για ' + E.length + ' αγρούς ο έλεγχος δεν ολοκληρώθηκε.' : '');
+  var r1 = A.filter(function(f){ return cnt(f, 1); }).length, r2 = A.filter(function(f){ return !cnt(f, 1) && cnt(f, 2); }).length, r0 = A.length - r1 - r2;
+  $('tiles').innerHTML = [[r1, 'αγροί χωρίς ποσότητα νερού, επειδή λείπει βασικό στοιχείο'], [r2, 'αγροί με υπολογισμό από τυπική ή λάθος τιμή'], [r0, 'αγροί χωρίς ουσιαστική έλλειψη'], [M.length, 'σταθμοί «μόνο μετρήσεις», δεν χρειάζονται ρύθμιση']]
+    .map(function(t){ return '<div class="tile"><b>' + t[0] + '</b><span>' + t[1] + '</span></div>'; }).join('');
+  var q = fold(S.q.trim()), V = A.filter(function(f){ return !q || fold(f.n + ' ' + f.c).indexOf(q) >= 0; }), h = '';
+  if (S.view === 'fld') {
+    V.sort(function(a, b){ return cnt(b, 1) - cnt(a, 1) || cnt(b, 2) - cnt(a, 2) || cnt(b, 3) - cnt(a, 3) || String(a.n).localeCompare(String(b.n), 'el'); });
+    h = V.map(function(f){ var g = f.g.slice().sort(function(a, b){ return item(a)[0] - item(b)[0]; });
+      return card('f' + f.i, '<span class="nm">' + esc(f.n) + '<small>' + esc(f.c || 'χωρίς πελάτη') + '</small></span><span class="chips">' + (g.length ? chips(g) : '<span class="chip t0">πλήρης ρύθμιση</span>') + '</span>',
+        g.map(function(c){ var x = item(c); return '<div class="it"><span class="chip t' + x[0] + '">' + esc(x[1]) + '</span><p><span class="k">Σήμερα:</span> ' + esc(x[2]) + '</p><p><span class="k">Τι χρειάζεται:</span> ' + esc(x[3]) + '</p></div>'; }).join('') || '<div class="it">Δεν λείπει τίποτα.</div>'); }).join('');
+  } else {
+    var by = {}; V.forEach(function(f){ f.g.forEach(function(c){ (by[c] = by[c] || []).push(f); }); });
+    h = Object.keys(by).sort(function(a, b){ return item(a)[0] - item(b)[0] || by[b].length - by[a].length; }).map(function(c){ var x = item(c), L = by[c];
+      return card('i' + c, '<span class="chip t' + x[0] + '">' + esc(x[1]) + '</span><span>' + L.length + (L.length === 1 ? ' αγρός' : ' αγροί') + '</span>',
+        '<div class="it"><p><span class="k">Σήμερα:</span> ' + esc(x[2]) + '</p><p><span class="k">Τι χρειάζεται:</span> ' + esc(x[3]) + '</p><p><span class="k">Αγροί:</span> ' + L.map(function(f){ return esc(f.n); }).sort().join(' · ') + '</p></div>'); }).join('');
+  }
+  $('out').innerHTML = h || '<div class="empty">Κανένας αγρός δεν ταιριάζει στην αναζήτηση.</div>';
+}
+document.addEventListener('toggle', function(e){ var k = e.target && e.target.getAttribute && e.target.getAttribute('data-k'); if (k) S.open[k] = e.target.open; }, true);
+[].forEach.call(document.querySelectorAll('.seg button'), function(b){ b.onclick = function(){ S.view = b.getAttribute('data-v'); [].forEach.call(document.querySelectorAll('.seg button'), function(x){ x.setAttribute('aria-pressed', String(x === b)); }); render(); }; });
+$('q').oninput = function(){ S.q = this.value; render(); };
+function flatten(d){ var r = []; if (Array.isArray(d)) d.forEach(function(x){ if (x && Array.isArray(x.result)) r = r.concat(x.result); else if (x && x.variable) r.push(x); }); return r; }
+if (window.GAPS_MOCK) { ingest(window.GAPS_MOCK); render(); }
+else if (window.TagoIO && window.TagoIO.ready) {
+  window.TagoIO.onStart(function(w){ try { if (w && Array.isArray(w.data)) ingest(flatten(w.data)); } catch (_e) {} render(); });
+  window.TagoIO.onRealtime(function(d){ try { ingest(flatten(d)); render(); } catch (_e) {} });
+  window.TagoIO.ready();
+} else $('sub').textContent = 'Η σελίδα δεν τρέχει μέσα στο TagoIO και δεν υπάρχουν δεδομένα.';
+</script>
+</body>
+</html>
