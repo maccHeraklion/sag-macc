@@ -124,8 +124,8 @@ var SOURCES = [
   { k:'tp',    n:'Πακέτα οργάνων (Actility)', every:'κάθε 6 ώρες', late:9 },
   { k:'cons',  n:'Εγγραφές, αποθήκευση και ελλείψεις ρύθμισης', every:'μία φορά την ημέρα', late:27 },
   { k:'guard', n:'Όρια TagoIO', every:'κάθε ώρα', late:3 },
-  { k:'wh',    n:'Αποθήκη', every:'κάθε μισή ώρα', late:26 },
-  { k:'subs',  n:'Πελάτες και συνδρομές', every:'κάθε μισή ώρα', late:26 }
+  { k:'wh',    n:'Αποθήκη', every:'μόλις αλλάξει κάτι, αλλιώς κάθε 6 ώρες', late:9 },
+  { k:'subs',  n:'Πελάτες και συνδρομές', every:'μόλις αλλάξει κάτι, αλλιώς κάθε 6 ώρες', late:9 }
 ];
 var WHO = { visit:'Επίσκεψη', office:'Γραφείο', system:'Σύστημα' };
 /* Αρχή κοινού κώδικα με την καρτέλα «Τι λείπει από κάθε αγρό» (ο ελεγκτής απαιτεί να είναι ίδιος) */
@@ -287,7 +287,7 @@ function model(D, now){
     f.map = D.map[f.id] ? D.map[f.id].metadata : null; f.p = f.map ? pos(f.map.y, f.map.x) : null;
     var fk = fleetKeys.filter(function(x){ return x.length >= 5 && String(f.id).slice(-x.length) === x; })[0]; f.fl = fk ? D.fleet[fk] : null;
     if (!f.p && f.fl) f.p = pos(f.fl.y, f.fl.x);
-    ((f.map || {}).dv || []).forEach(function(d){ var r = M.byName[d.n]; if (r && Array.isArray(d.gs) && d.gs.length) r.gs = d.gs; });
+    ((f.map || {}).dv || []).forEach(function(d){ var r = M.byName[d.n]; if (!r || r.gs.length) return; r.gs = (d.g ? [[String(d.g), null]] : []).concat(Array.isArray(d.gs) ? d.gs : []); /* g = κύρια πύλη, gs = όσες άλλες το άκουσαν */ });
     ((f.fl || {}).d || []).forEach(function(d){ var r = M.byName[d.n]; if (!r) return; if (d.b) r.bat = String(d.b); if (d.l) r.low = 1; });
     ((f.fl || {}).z || []).forEach(function(z){ var r = M.byName[z.d]; if (r && !r.faults.some(function(q){ return q.t === z.t; })) r.faults.push({ t:String(z.t || ''), w:String(z.w || ''), c:String(z.c || '') }); }); });
   (D.wh || []).forEach(function(x){ var r = M.byId[x.i]; if (r) { r.wh = x; if (x.e) r.eui = x.e; if (x.k) r.note = x.k; } });
@@ -295,12 +295,12 @@ function model(D, now){
 
   /* πύλες: δίκτυο (Actility) + κατάλογος TagoIO + ποια όργανα τις ακούν */
   var GW = {}; M.G = [];
-  function gw(code, id){ var k = code || id; if (!GW[k]) { GW[k] = { id:k, code:code || '', items:[], ins:[] }; M.G.push(GW[k]); } return GW[k]; }
+  function gw(code, id){ var k = code || id; if (!GW[k]) { GW[k] = { id:k, code:code || '', items:[], ins:[], was:[] }; M.G.push(GW[k]); } return GW[k]; }
   M.bs.forEach(function(b){ var g = gw(b.l, null); g.net = b; g.name = b.n; g.p = pos(b.la, b.lo); });
   D.roster.forEach(function(r){ var g = gw(r.lrr, r.id); g.reg = r; g.netName = g.name; g.name = r.name || g.name; g.storage = !!r.storage; g.off = r.off || ''; g.p = pos(r.lat, r.lng) || g.p; });
   Object.keys(D.gwRow).forEach(function(c){ var m = D.gwRow[c].metadata || {}, g = gw(c, null); g.row = m; if (!g.p && m.location) g.p = pos(m.location.lat, m.location.lng); });
   M.gwBy = GW;
-  M.I.forEach(function(r){ r.gs.forEach(function(x){ var g = GW[x[0]]; if (g) g.ins.push(r); }); });
+  M.I.forEach(function(r){ r.gs.forEach(function(x){ var g = GW[x[0]]; if (g) (r.alive ? g.ins : g.was).push(r); }); });
   M.G.forEach(function(g){ if (!g.name) g.name = 'Πύλη ' + g.id; var n = g.net, age = n && n.u && M.TN ? (M.TN - n.u) / H : null; g.age = age;
     g.st = g.storage && !(n && n.c === 'CNX') ? 'store' : n ? (n.c === 'CNX' ? (age == null || age > 24 ? 'quiet' : 'ok') : n.c === 'NEVERCNX' ? 'never' : 'down') : g.row && Number(g.row.age_h) < 24 ? 'heard' : 'unseen'; });
 
@@ -326,7 +326,8 @@ function places(M){
   function addF(f, it){ add('f:' + f.id, 'field', f.n, f.c, it); f.items.push(it); }
   function addG(g, it){ add('g:' + g.id, 'gw', g.name, 'πύλη', it); g.items.push(it); }
   var byN = {}; M.F.forEach(function(f){ (byN[f.n] = byN[f.n] || []).push(f); });
-  function I(who, sev, t, why, act, dev){ return { who:who, sev:sev, t:t, why:why || '', act:act || '', dev:dev || [] }; }
+  function local(t){ return String(t || '').replace(/\d{4}-\d{2}-\d{2}T[\d:.]+Z/g, function(x){ return stamp(tms(x)); }); }
+  function I(who, sev, t, why, act, dev){ return { who:who, sev:sev, t:t, why:local(why), act:local(act), dev:dev || [] }; }
 
   /* 1 · εργασίες που βρήκε ο ωριαίος έλεγχος. Όταν σίγησε ολόκληρος ο αγρός, η χωριστή λίστα σιωπηλών οργάνων δεν ξαναγράφεται. */
   var T = (D.tech || []).map(function(x){ return { x:x, dev:String(x.dev || '').split(/\s*,\s*/).filter(Boolean) }; });
@@ -356,12 +357,12 @@ function places(M){
     /* 4 · ρύθμιση που λείπει */
     var g = f.g || [], a = [1, 2, 3].map(function(t){ return g.filter(function(c){ return gapItem(c)[0] === t; }); });
     if (g.length) { var lv = a[0].length ? 0 : a[1].length ? 1 : 2; function nm(L){ return L.map(function(c){ return gapItem(c)[1]; }).join(', '); }
-      addF(f, Object.assign(I('office', 3 - lv, ['Δεν βγαίνει ποσότητα νερού: λείπει ' + nm(a[0]), 'Υπολογισμός με τυπικές ή λάθος τιμές', 'Μικρές ελλείψεις ρύθμισης'][lv],
+      addF(f, Object.assign(I('office', lv ? 1 : 3, ['Δεν βγαίνει ποσότητα νερού: λείπει ' + nm(a[0]), 'Υπολογισμός με τυπικές ή λάθος τιμές', 'Μικρές ελλείψεις ρύθμισης'][lv],
         'Στη φόρμα θέλουν συμπλήρωση ή διόρθωση: ' + nm(a[0].concat(a[1], lv === 2 ? a[2] : [])) + '.', 'Άνοιξε την καρτέλα του αγρού για το τι χρειάζεται το καθένα.'), { gaps:1 })); }
     if (!f.ins.length) addF(f, I('office', 1, 'Κανένα όργανο δηλωμένο', 'Η εγγραφή μετρά ως εγκατάσταση αλλά δεν μετρά τίποτα.', 'Δήλωση οργάνων ή διαγραφή της εγγραφής.'));
     if (f.kind === 'same') addF(f, I('office', 1, 'Ίδια όργανα με άλλη εγγραφή', 'Τα ίδια ακριβώς όργανα έχει και: ' + f.same.map(function(x){ return x.n; }).join(', ') + '.', 'Απόφαση ποια εγγραφή μένει.'));
     var rc = (f.map || {}).rc || {};
-    if (rc.v === 'far') addF(f, I('office', 2, 'Η θέση του αγρού μάλλον είναι λάθος', 'Η πλησιέστερη πύλη που ακούει τα όργανά του απέχει ' + String(rc.km).replace('.', ',') + ' χλμ.', 'Έλεγχος της θέσης στον χάρτη της φόρμας.'));
+    if (rc.v === 'far') addF(f, I('office', 2, 'Λάθος θέση στον χάρτη, του αγρού ή της πύλης', 'Η πλησιέστερη πύλη που ακούει τα όργανά του φαίνεται να απέχει ' + String(rc.km).replace('.', ',') + ' χλμ.', 'Έλεγχος της θέσης του αγρού στη φόρμα και της πύλης στον «Xάρτη Gateways».'));
     if (rc.v === 'nopos') addF(f, I('office', 2, 'Ο αγρός δεν έχει θέση στον χάρτη', '', 'Τοποθέτηση του σημαδιού στη φόρμα.'));
     if ((f.map || {}).nm === 'dup') addF(f, I('office', 1, 'Το όνομα υπάρχει σε δύο εγγραφές', '', 'Μετονομασία της μίας, για να μη μπερδεύονται.'));
     /* 5 · συνδρομή */
@@ -370,10 +371,14 @@ function places(M){
       else if (f.daysLeft <= WARN_DAYS) addF(f, I('office', 2, 'Η συνδρομή λήγει σε ' + plural(f.daysLeft, 'ημέρα', 'ημέρες'), 'Λήγει στις ' + f.end.slice(0, 10).split('-').reverse().join('/') + '.', 'Επικοινωνία με τον πελάτη για ανανέωση.')); }
   });
 
+  /* το ίδιο γραφειοκρατικό θέμα σε πολλούς αγρούς γράφεται μία φορά, για να μη σκεπάζει τις βλάβες */
+  var typ = M.F.filter(function(f){ return f.g && f.g.some(function(c){ return gapItem(c)[0] === 2; }) && !f.g.some(function(c){ return gapItem(c)[0] === 1; }); });
+  if (typ.length) add('q:gaps', 'list', 'Ρύθμιση αγρών', '', Object.assign(I('office', 2, plural(typ.length, 'αγρός υπολογίζεται', 'αγροί υπολογίζονται') + ' με τυπικές ή λάθος τιμές', 'Οι συμβουλές τους βγαίνουν, αλλά με τιμές που δεν είναι του αγρού: ' + typ.map(function(f){ return f.n; }).join(', ') + '.', 'Άνοιξε κάθε αγρό. Κάτω από το «Τι λείπει από τη ρύθμιση» γράφει τι χρειάζεται.'), { go:'gaps' }));
+
   /* 6 · πύλες */
   M.G.forEach(function(g){ if (g.st === 'ok' || g.st === 'heard' || g.st === 'store') return;
-    g.near = g.p ? M.F.filter(function(f){ return f.p && distKm(f.p, g.p) <= NEAR_KM && f.ins.some(function(r){ return r.st === 'C' && !/^uc5/.test(r.t); }); }) : [];
-    var near = g.near.length ? ' Γύρω της, ως ' + NEAR_KM + ' χλμ., έχουν σιωπηλά όργανα: ' + g.near.map(function(f){ return f.n; }).join(', ') + '.' : '';
+    g.near = g.p || g.was.length ? M.F.filter(function(f){ return (f.ins.some(function(r){ return g.was.indexOf(r) >= 0; }) || (g.p && f.p && distKm(f.p, g.p) <= NEAR_KM)) && f.ins.some(function(r){ return r.st === 'C' && !/^uc5/.test(r.t); }); }) : [];
+    var near = g.near.length ? ' Σιωπηλά όργανα έχουν αγροί που άκουγε ή που είναι ως ' + NEAR_KM + ' χλμ. γύρω της: ' + g.near.map(function(f){ return f.n; }).join(', ') + '.' : '';
     var last = g.net && g.net.u ? ' Τελευταίο πακέτο ' + day(g.net.u) + '.' : g.off ? ' Τελευταίο πακέτο ' + g.off.split('-').reverse().join('/') + '.' : '';
     if (g.st === 'down') addG(g, I('visit', g.near.length ? 3 : 2, 'Πύλη εκτός σύνδεσης', 'Το Actility δεν έχει σύνδεση με την πύλη' + (g.net.s ? ' από ' + day(g.net.s) : '') + '.' + last + near, 'Ρεύμα, δίκτυο ή κάρτα SIM στο σημείο. Αν έχει αποσυρθεί, δήλωσέ την στην αποθήκη.'));
     if (g.st === 'quiet') addG(g, I('visit', 2, 'Πύλη συνδεδεμένη χωρίς πακέτα', 'Είναι συνδεδεμένη, αλλά δεν έλαβε πακέτο οργάνου το τελευταίο 24ωρο.' + last + near, 'Έλεγχος κεραίας, ή αν υπάρχει ακόμη όργανο κοντά της.'));
@@ -438,12 +443,12 @@ function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(
 function nf(n, d){ return n == null || !isFinite(n) ? '—' : Number(n).toLocaleString('el-GR', { maximumFractionDigits:d || 0 }); }
 function chip(t, c){ return '<span class="chip ' + (c || '') + '">' + esc(t) + '</span>'; }
 function lnk(k, id, n){ return '<button class="lnk" data-c="' + k + '" data-id="' + esc(id) + '">' + esc(n) + '</button>'; }
-function ago(d){ return d == null ? '' : d < 1 / 24 ? 'μόλις τώρα' : d < 2 ? 'πριν ' + plural(Math.max(1, Math.round(d * 24)), 'ώρα', 'ώρες') : 'πριν ' + Math.round(d) + ' ημέρες'; }
+function ago(d){ return d == null ? '' : d < 3 / 1440 ? 'μόλις τώρα' : d < 1 / 24 ? 'πριν ' + Math.round(d * 1440) + ' λεπτά' : d < 2 ? 'πριν ' + plural(Math.max(1, Math.round(d * 24)), 'ώρα', 'ώρες') : 'πριν ' + Math.round(d) + ' ημέρες'; }
 function last(r){ return r.last ? stamp(r.last) + ' <span class="muted">' + ago((M.now - r.last) / DAY) + '</span>' : 'ποτέ'; }
 function tile(n, t, attr){ return '<button class="tile" ' + attr + '><b>' + n + '</b><span>' + t + '</span></button>'; }
 function chips(key, L){ return L.map(function(x){ return '<button class="chipb" data-set="' + key + '" data-to="' + x[0] + '" aria-pressed="' + (String(U[key]) === String(x[0])) + '">' + esc(x[1]) + (x[2] == null ? '' : ' <b>' + x[2] + '</b>') + '</button>'; }).join(''); }
 function item(i){ return '<div class="it"><div>' + chip(WHO[i.who], WC[i.who]) + '</div><div><p><b>' + esc(i.t) + '</b>' + (i.dev.length && !i.go ? ' <span class="muted">' + i.dev.map(function(d){ var r = M.byName[d]; return r ? lnk('i', r.id, d) : esc(d); }).join(', ') + '</span>' : '') + '</p>' +
-  (i.why ? '<p class="d">' + esc(i.why) + '</p>' : '') + (i.act ? '<p class="d"><b>Τι να γίνει:</b> ' + esc(i.act) + '</p>' : '') + (i.go ? '<p><button class="lnk" data-v="ins" data-ins="' + i.go + '">Δείξε τα όργανα</button></p>' : '') + '</div></div>'; }
+  (i.why ? '<p class="d">' + esc(i.why) + '</p>' : '') + (i.act ? '<p class="d"><b>Τι να γίνει:</b> ' + esc(i.act) + '</p>' : '') + (i.go ? '<p><button class="lnk" ' + (i.go === 'gaps' ? 'data-v="fld" data-fld="gaps">Δείξε τους αγρούς' : 'data-v="ins" data-ins="' + i.go + '">Δείξε τα όργανα') + '</button></p>' : '') + '</div></div>'; }
 function sevChip(s){ return s === 3 ? chip('Επείγον', 'r') : s === 2 ? chip('Εκκρεμεί', 'o') : chip('Μικρό', ''); }
 function placeHead(p){ var k = { field:'f', gw:'g' }[p.type]; return k ? lnk(k, p.key.slice(2), p.name) : '<button class="lnk" ' + (p.type === 'system' ? 'data-v="sys"' : 'data-noop="1"') + '>' + esc(p.name) + '</button>'; }
 
@@ -467,7 +472,7 @@ function vFld(){
   h += '<div class="tw"><table class="stack"><thead><tr><th>Αγρός</th><th>Πελάτης</th><th>Όργανα που στέλνουν</th><th>Ρύθμιση</th><th>Συμβουλές</th><th>Συνδρομή ως</th><th>Εκκρεμότητα</th></tr></thead><tbody>';
   h += F.filter(t[U.fld] || t.all).slice().sort(function(a, b){ return a.cust.n.localeCompare(b.cust.n, 'el') || a.n.localeCompare(b.n, 'el'); }).map(function(f){ var g = f.g || [], g1 = g.filter(function(c){ return gapItem(c)[0] < 3; }).length, m = f.items.filter(function(i){ return i.sev > 1; })[0];
     return '<tr><td>' + lnk('f', f.id, f.n) + '</td><td data-l="Πελάτης">' + lnk('c', f.cust.id, f.cust.n) + '</td><td data-l="Όργανα που στέλνουν">' + (f.ins.length ? f.alive + ' από ' + f.ins.length : 'κανένα δηλωμένο') + '</td><td data-l="Ρύθμιση">' +
-      (f.measuring ? 'μόνο μετρήσεις' : f.g ? (g1 ? 'θέλουν διόρθωση ' + g1 : 'πλήρης') : '—') + '</td><td data-l="Συμβουλές">' + (f.calc === 'now' ? 'υπολογίζονται' : f.calc === 'old' ? 'σταμάτησαν ' + day(f.bMs) : 'όχι') + '</td><td class="nw" data-l="Συνδρομή ως">' + (f.end ? f.end.slice(0, 10).split('-').reverse().join('/') : '—') + '</td><td>' + (m ? sevChip(m.sev) + ' ' + esc(m.t) : chip('Καμία', 'g')) + '</td></tr>'; }).join('');
+      (f.measuring ? 'μόνο μετρήσεις' : f.g ? (g1 ? 'θέλουν διόρθωση ' + g1 : 'πλήρης') : '—') + '</td><td class="nw" data-l="Συμβουλές">' + (f.calc === 'now' ? 'υπολογίζονται' : f.calc === 'old' ? 'σταμάτησαν ' + day(f.bMs) : 'όχι') + '</td><td class="nw" data-l="Συνδρομή ως">' + (f.end ? f.end.slice(0, 10).split('-').reverse().join('/') : '—') + '</td><td>' + (m ? sevChip(m.sev) + ' ' + esc(m.t) : chip('Καμία', 'g')) + '</td></tr>'; }).join('');
   return h + '</tbody></table></div><p class="muted">«Συμβουλές»: αν ο υπολογισμός άρδευσης και ασθενειών έγραψε κάρτα τις 6 ώρες πριν από την πρωινή εικόνα.</p>';
 }
 function vIns(){
@@ -481,12 +486,12 @@ function vIns(){
 }
 function vGw(){
   var on = M.G.filter(function(g){ return g.st !== 'store'; }), T = { on:on, bad:on.filter(function(g){ return g.st !== 'ok' && g.st !== 'heard'; }), store:M.G.filter(function(g){ return g.st === 'store'; }) }, L = T[U.gw] || on, ord = ['down', 'quiet', 'ok', 'heard', 'unseen', 'never', 'store'];
-  return '<div class="bar">' + chips('gw', [['on', 'Εγκατεστημένες', on.length], ['bad', 'Θέλουν έλεγχο', T.bad.length], ['store', 'Αποθήκη', T.store.length]]) + '</div><div class="tw"><table class="stack"><thead><tr><th>Πύλη</th><th>Κατάσταση</th><th>Σύνδεση με το Actility</th><th>Τελευταίο πακέτο οργάνου</th><th>Αγροί που την ακούν</th></tr></thead><tbody>' +
+  return '<div class="bar">' + chips('gw', [['on', 'Εγκατεστημένες', on.length], ['bad', 'Θέλουν έλεγχο', T.bad.length], ['store', 'Αποθήκη', T.store.length]]) + '</div><div class="tw"><table class="stack"><thead><tr><th>Πύλη</th><th>Κατάσταση</th><th>Σύνδεση με το Actility</th><th>Τελευταίο πακέτο οργάνου</th><th>Αγροί που ακούει</th></tr></thead><tbody>' +
     L.slice().sort(function(a, b){ return ord.indexOf(a.st) - ord.indexOf(b.st) || a.name.localeCompare(b.name, 'el'); }).map(function(g){ var k = GK[g.st], n = g.net, fs = gwFields(g);
-      return '<tr><td>' + lnk('g', g.id, g.name) + '</td><td>' + chip(k[0], k[1]) + '</td><td data-l="Σύνδεση">' + (n ? (n.c === 'CNX' ? 'συνδεδεμένη' : n.c === 'NEVERCNX' ? 'ποτέ' : 'αποσυνδεδεμένη') + (n.s ? ' από ' + stamp(n.s) : '') : 'δεν υπάρχει στη λίστα') + '</td><td class="nw" data-l="Τελευταίο πακέτο">' + (n && n.u ? stamp(n.u) + ' <span class="muted">' + ago((M.now - n.u) / DAY) + '</span>' : g.off ? esc(g.off.split('-').reverse().join('/')) : '—') + '</td><td data-l="Αγροί που την ακούν">' + (fs.length ? fs.map(function(f){ return lnk('f', f.id, f.n); }).join(', ') : '—') + '</td></tr>'; }).join('') + '</tbody></table></div>' + (L.length ? '' : '<div class="empty">Καμία πύλη εδώ.</div>');
+      return '<tr><td>' + lnk('g', g.id, g.name) + '</td><td>' + chip(k[0], k[1]) + '</td><td data-l="Σύνδεση">' + (n ? (n.c === 'CNX' ? 'συνδεδεμένη' : n.c === 'NEVERCNX' ? 'ποτέ' : 'αποσυνδεδεμένη') + (n.s ? ' από ' + stamp(n.s) : '') : 'δεν υπάρχει στη λίστα') + '</td><td class="nw" data-l="Τελευταίο πακέτο">' + (n && n.u ? stamp(n.u) + ' <span class="muted">' + ago((M.now - n.u) / DAY) + '</span>' : g.off ? esc(g.off.split('-').reverse().join('/')) : '—') + '</td><td data-l="Αγροί που ακούει">' + (fs.length ? fs.map(function(f){ return lnk('f', f.id, f.n); }).join(', ') : '—') + '</td></tr>'; }).join('') + '</tbody></table></div>' + (L.length ? '' : '<div class="empty">Καμία πύλη εδώ.</div>');
 }
 function gwFields(g){ var o = {}; g.ins.forEach(function(r){ r.f.forEach(function(k){ o[k] = 1; }); }); return Object.keys(o).map(function(k){ return M.F[k]; }); }
-function vMap(){ return '<div class="mw"><div id="map"></div>' + (U.mapOn ? '' : '<button class="mv" id="mv"><span>Πάτησε για να μετακινήσεις τον χάρτη</span></button>') + '</div><p class="muted">Κύκλος: αγρός. Τετράγωνο: πύλη. Κόκκινο: επείγον ή εκτός σύνδεσης. Πορτοκαλί: εκκρεμεί. Πράσινο: εντάξει. Γκρι: χωρίς στοιχεία δικτύου. Τα όργανα βρίσκονται στη θέση του αγρού τους. Χωρίς θέση: ' +
+function vMap(){ return '<div class="bar"><button class="chipb" data-fit="c">Κρήτη</button><button class="chipb" data-fit="g">Όλη η Ελλάδα</button></div><div class="mw"><div id="map"></div>' + (U.mapOn ? '' : '<button class="mv" id="mv"><span>Πάτησε για να μετακινήσεις τον χάρτη</span></button>') + '</div><p class="muted">Κύκλος: αγρός. Τετράγωνο: πύλη. Κόκκινο: επείγον ή εκτός σύνδεσης. Πορτοκαλί: εκκρεμεί. Πράσινο: εντάξει. Γκρι: χωρίς στοιχεία δικτύου. Τα όργανα βρίσκονται στη θέση του αγρού τους. Χωρίς θέση: ' +
   (M.F.filter(function(f){ return !f.p; }).map(function(f){ return lnk('f', f.id, f.n); }).join(', ') || 'κανένας αγρός') + '.</p>'; }
 function vSys(){
   var g = M.D.guard, d = g ? g.md : null, f = M.D.fsum || {}, h = '<h2>Πόσο πρόσφατο είναι ό,τι βλέπεις</h2><div class="tw"><table class="stack"><thead><tr><th>Στοιχεία</th><th>Τελευταία ενημέρωση</th><th>Πόσο συχνά</th><th></th></tr></thead><tbody>' +
@@ -505,13 +510,13 @@ function vAct(){ return '<h2>Σελίδες όπου γίνονται αλλαγ
 function posRow(p){ return '<dt>Θέση</dt><dd>' + (p ? p.y.toFixed(5) + ', ' + p.x.toFixed(5) + ' <button class="lnk" data-onmap="' + p.y + ',' + p.x + '">στον χάρτη</button> · <button class="lnk" data-url="https://www.google.com/maps/dir/?api=1&amp;destination=' + p.y + ',' + p.x + '">οδηγίες</button>' : 'δεν έχει δηλωθεί') + '</dd>'; }
 function insLine(r){ var k = IK[r.k]; return '<div class="li">' + lnk('i', r.id, r.n) + chip(k[0], k[1]) + '<span class="muted">' + esc(typeName(r.t)) + ' · τελευταίο πακέτο ' + last(r) + '</span></div>'; }
 function itemsH(L){ return L.length ? '<h3>Εκκρεμότητες</h3>' + L.slice().sort(function(a, b){ return b.sev - a.sev; }).map(item).join('') : '<h3>Εκκρεμότητες</h3><p class="muted">Καμία.</p>'; }
-function gwLine(x){ var g = M.gwBy[x[0]]; return (g ? lnk('g', g.id, g.name) : esc(x[0])) + (x[1] != null ? ' <span class="muted">' + ago(x[1] / 24) + '</span>' : ''); }
+function gwLine(x){ var g = M.gwBy[x[0]]; return (g ? lnk('g', g.id, g.name) : esc(x[0])) + (x[1] != null && isFinite(x[1]) ? ' <span class="muted">' + ago(x[1] / 24) + '</span>' : ''); }
 function cardH(c){
   var x, h;
   if (c.k === 'i') { x = M.byId[c.id]; if (!x) return null; var k = IK[x.k], f = x.f.map(function(i){ return M.F[i]; });
     return { t:x.n, s:typeName(x.t), b:'<p>' + chip(k[0], k[1]) + ' ' + esc(k[2]) + '</p>' + itemsH(x.tasks.concat(M.places.reduce(function(a, p){ return a.concat(p.items.filter(function(i){ return i.dev.indexOf(x.n) >= 0 && x.tasks.indexOf(i) < 0 && a.indexOf(i) < 0; })); }, []))) +
       '<h3>Στοιχεία</h3><dl><dt>Αγρός</dt><dd>' + (f.map(function(q){ return lnk('f', q.id, q.n); }).join(', ') || 'κανένας') + '</dd><dt>Πελάτης</dt><dd>' + (f.map(function(q){ return q.cust; }).filter(function(q, i, a){ return a.indexOf(q) === i; }).map(function(q){ return lnk('c', q.id, q.n); }).join(', ') || '—') + '</dd>' + (f[0] ? posRow(f[0].p) : '') +
-      '<dt>Τελευταίο πακέτο</dt><dd>' + last(x) + ' <span class="muted">(' + (x.src === 'TagoIO' ? 'από τις εγγραφές του TagoIO' : 'από το Actility') + ')</span></dd><dt>Πακέτα το 24ωρο</dt><dd>' + (x.pk == null ? '—' : nf(x.pk)) + (x.alive && x.per != null ? ', απώλεια ' + nf(100 * x.per) + '%' : '') + '</dd><dt>Μπαταρία</dt><dd>' + esc(x.bat || (x.act && x.act.b === 0 ? 'εξωτερική τροφοδοσία' : '—')) + '</dd><dt>Πύλες που το ακούν</dt><dd>' + (x.gs.map(gwLine).join('<br>') || '—') +
+      '<dt>Τελευταίο πακέτο</dt><dd>' + last(x) + ' <span class="muted">(' + (x.src === 'TagoIO' ? 'από τις εγγραφές του TagoIO' : 'από το Actility') + ')</span></dd><dt>Πακέτα το 24ωρο</dt><dd>' + (x.pk == null ? '—' : nf(x.pk)) + (x.alive && x.per != null ? ', απώλεια ' + nf(100 * x.per) + '%' : '') + '</dd><dt>Μπαταρία</dt><dd>' + esc(x.bat || (x.act && x.act.b === 0 ? 'εξωτερική τροφοδοσία' : '—')) + '</dd><dt>' + (x.alive ? 'Πύλες που το ακούν' : 'Πύλες που το άκουγαν') + '</dt><dd>' + (x.gs.map(gwLine).join('<br>') || '—') +
       '</dd><dt>Εγγραφές στο TagoIO</dt><dd>' + (x.tago ? nf(x.perDay) + ' την ημέρα, ' + nf(x.s) + ' αποθηκευμένες' : 'δεν υπάρχει στο TagoIO') + '</dd>' + (x.eui ? '<dt>DevEUI</dt><dd>' + esc(x.eui) + '</dd>' : '') + (x.note ? '<dt>Σχόλιο</dt><dd>' + esc(x.note) + '</dd>' : '') + '</dl>' }; }
   if (c.k === 'f') { x = M.F.filter(function(q){ return q.id === c.id; })[0]; if (!x) return null; var g = (x.g || []).slice().sort(function(a, b){ return gapItem(a)[0] - gapItem(b)[0]; });
     h = itemsH(x.items) + '<h3>Στοιχεία</h3><dl><dt>Πελάτης</dt><dd>' + lnk('c', x.cust.id, x.cust.n) + '</dd><dt>Καλλιέργεια</dt><dd>' + esc((x.cr || (x.measuring ? 'μόνο μετρήσεις' : '—')).replace(/,/g, ', ')) + '</dd>' + posRow(x.p) + '<dt>Συμβουλές</dt><dd>' + (x.calc === 'now' ? 'υπολογίζονται κάθε ώρα' : x.calc === 'old' ? 'σταμάτησαν ' + day(x.bMs) : 'δεν υπολογίζονται') + '</dd><dt>Συνδρομή ως</dt><dd>' + (x.end ? esc(x.end.slice(0, 10).split('-').reverse().join('/')) + (x.daysLeft != null ? ' (' + (x.daysLeft < 0 ? 'έχει λήξει' : 'σε ' + plural(x.daysLeft, 'ημέρα', 'ημέρες')) + ')' : '') : '—') + '</dd></dl>' + (x.dash ? '<p><button class="ib" data-dash="' + esc(x.dash) + '">Άνοιγμα του ταμπλό του αγρού</button></p>' : '');
@@ -519,7 +524,7 @@ function cardH(c){
     if (g.length) h += '<h3>Τι λείπει από τη ρύθμιση</h3>' + g.map(function(c){ var q = gapItem(c); return '<div class="li">' + chip(q[1], q[0] === 1 ? 'r' : q[0] === 2 ? 'o' : '') + '<span class="muted">Σήμερα: ' + esc(q[2]) + '<br>Τι χρειάζεται: ' + esc(q[3]) + '</span></div>'; }).join('');
     return { t:x.n, s:'αγρός', b:h }; }
   if (c.k === 'g') { x = M.gwBy[c.id]; if (!x) return null; var n = x.net, gk = GK[x.st], fs = gwFields(x);
-    return { t:x.name, s:'πύλη' + (x.netName && x.netName !== x.name ? ' · στο Actility: ' + x.netName : ''), b:'<p>' + chip(gk[0], gk[1]) + '</p>' + itemsH(x.items) + '<h3>Στοιχεία</h3><dl><dt>Σύνδεση</dt><dd>' + (n ? (n.c === 'CNX' ? 'συνδεδεμένη' : n.c === 'NEVERCNX' ? 'δεν συνδέθηκε ποτέ' : 'αποσυνδεδεμένη') + (n.s ? ' από ' + stamp(n.s) : '') : 'δεν υπάρχει στη λίστα του Actility') + '</dd><dt>Τελευταίο πακέτο</dt><dd>' + (n && n.u ? stamp(n.u) : x.off ? esc(x.off.split('-').reverse().join('/')) : '—') + '</dd><dt>Συναγερμοί Actility</dt><dd>' + (n ? n.a || 0 : '—') + '</dd><dt>Κωδικός δικτύου</dt><dd>' + esc(x.code || '—') + '</dd>' + posRow(x.p) + '</dl><h3>Αγροί που την ακούν</h3>' +
+    return { t:x.name, s:'πύλη' + (x.netName && x.netName !== x.name ? ' · στο Actility: ' + x.netName : ''), b:'<p>' + chip(gk[0], gk[1]) + '</p>' + itemsH(x.items) + '<h3>Στοιχεία</h3><dl><dt>Σύνδεση</dt><dd>' + (n ? (n.c === 'CNX' ? 'συνδεδεμένη' : n.c === 'NEVERCNX' ? 'δεν συνδέθηκε ποτέ' : 'αποσυνδεδεμένη') + (n.s ? ' από ' + stamp(n.s) : '') : 'δεν υπάρχει στη λίστα του Actility') + '</dd><dt>Τελευταίο πακέτο</dt><dd>' + (n && n.u ? stamp(n.u) : x.off ? esc(x.off.split('-').reverse().join('/')) : '—') + '</dd><dt>Συναγερμοί Actility</dt><dd>' + (n ? n.a || 0 : '—') + '</dd><dt>Κωδικός δικτύου</dt><dd>' + esc(x.code || '—') + '</dd>' + posRow(x.p) + '</dl><h3>Αγροί που ακούει</h3>' +
       (fs.map(function(f){ return '<div class="li">' + lnk('f', f.id, f.n) + (x.p && f.p ? '<span class="muted">' + nf(distKm(x.p, f.p), 1) + ' χλμ.</span>' : '') + '</div>'; }).join('') || '<p class="muted">Κανένας αυτή τη στιγμή.</p>') + (x.ins.length ? '<h3>Όργανα που ακούει</h3>' + x.ins.map(insLine).join('') : '') }; }
   if (c.k === 'c') { x = M.C.filter(function(q){ return q.id === c.id; })[0]; if (!x) return null; var ins = {}; x.f.forEach(function(f){ f.ins.forEach(function(r){ ins[r.id] = r; }); }); ins = Object.keys(ins).map(function(q){ return ins[q]; });
     return { t:x.n, s:'πελάτης', b:'<dl><dt>Τηλέφωνο</dt><dd>' + (x.tel ? '<a href="tel:' + esc(String(x.tel).replace(/[^+\d]/g, '')) + '">' + esc(x.tel) + '</a>' : '—') + '</dd><dt>Email</dt><dd>' + esc(x.mail || '—') + '</dd><dt>Όργανα</dt><dd>' + ins.filter(function(r){ return r.alive; }).length + ' από ' + ins.length + ' στέλνουν</dd></dl><h3>Αγροί</h3>' +
@@ -542,8 +547,10 @@ function drawMap(){
     L.marker(q, { zIndexOffset:z, title:name, alt:name, icon:L.divIcon({ className:'', html:'<div class="pin ' + cls + '">' + txt + '</div>', iconSize:[26, 26], iconAnchor:[13, 13] }) }).addTo(MAP).bindTooltip(esc(name)).on('click', function(){ openCard({ k:k, id:id }); }); B.push([p.y, p.x]); }
   M.G.forEach(function(g){ if (!g.p || g.st === 'store') return; pin(g.p, 'sq ' + ({ ok:'g', heard:'g', quiet:'o', down:'r' }[g.st] || 'n'), 'Π', g.name, 'g', g.id, g.st === 'down' ? 900 : 0); });
   M.F.forEach(function(f){ if (!f.p) return; var s = fState(f); pin(f.p, s === 3 ? 'r' : s === 2 ? 'o' : 'g', f.alive, f.n, 'f', f.id, s * 1000); });
-  if (U.at) { MAP.setView(U.at, 15); U.at = null; } else if (keep) MAP.setView(keep.c, keep.z); else if (B.length) MAP.fitBounds(B, { padding:[30, 30] }); else MAP.setView([35.2, 25], 8);
+  if (U.at) { MAP.setView(U.at, 15); U.at = null; } else if (keep) MAP.setView(keep.c, keep.z); else fit('c');
+  MAP.pts = B;
 }
+function fit(w){ if (w === 'g' && MAP.pts && MAP.pts.length) MAP.fitBounds(MAP.pts, { padding:[30, 30] }); else MAP.fitBounds([[34.9, 23.5], [35.65, 26.35]]); }
 function render(){
   if (!M) return; var ae = document.activeElement, y = window.scrollY, late = M.stamps.filter(function(s){ return s.late; });
   $('nav').innerHTML = VIEWS.map(function(v){ return '<button data-v="' + v[0] + '" aria-current="' + (U.v === v[0]) + '">' + v[1] + '</button>'; }).join('');
@@ -558,7 +565,7 @@ function go(u){ if (window.TagoIO && window.TagoIO.openLink) window.TagoIO.openL
 document.addEventListener('click', function(e){
   if (!M) return; var b = e.target.closest('button'); if (e.target.id === 'veil') return closeCard(); if (!e.target.closest('.find')) $('sug').hidden = true; if (!b) return; var d = b.dataset;
   if (b.id === 'mv') { U.mapOn = true; b.remove(); MAP.scrollWheelZoom.enable(); MAP.dragging.enable(); MAP.touchZoom.enable(); return; }
-  if (d.close) return closeCard(); if (d.back) { U.c = U.stack.pop(); return drawCard(); } if (d.dash) return go(dashUrl(d.dash)); if (d.url) return go(d.url);
+  if (d.fit) return MAP && fit(d.fit); if (d.close) return closeCard(); if (d.back) { U.c = U.stack.pop(); return drawCard(); } if (d.dash) return go(dashUrl(d.dash)); if (d.url) return go(d.url);
   if (d.onmap) { U.at = d.onmap.split(',').map(Number); U.v = 'map'; closeCard(); render(); window.scrollTo(0, 0); return; }
   if (d.copy) return openCard({ k:'txt', id:'v' });
   if (d.docopy) { var t = $('cpt'); t.select(); var ok = false; try { ok = document.execCommand('copy'); } catch (_e) {} $('cpd').textContent = ok ? 'Αντιγράφηκε.' : 'Επίλεξε το κείμενο και αντίγραψέ το.'; return; }
