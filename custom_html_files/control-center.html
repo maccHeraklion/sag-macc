@@ -1,0 +1,583 @@
+<!doctype html>
+<html lang="el">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Κέντρο Διαχείρισης</title>
+<!-- T-CONTROL-01 (26/12/2026, αίτημα Μιχάλη): όλη η πληροφορία της «Διαχείρισης» σε μία σελίδα. ΜΟΝΟ προβολή: δεν γράφει, δεν τρέχει ανάλυση.
+     Διαβάζει ό,τι γράφουν ήδη ο πυρήνας, gatewayLiveness, consumptionDaily, warehouseSnapshot, subscriptionManage και readGuard στη «SAG Εποπτεία». -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<style>
+:root { color-scheme:light; --bg:#f6f7f8; --s:#fff; --s2:#eef0f2; --tx:#14181c; --tx2:#4a535c; --tx3:#68727c; --line:#dde1e5; --ac:#1f63c6; --acbg:#e8f0fc;
+  --r:#b3261e; --rbg:#fdeceb; --o:#8f4a00; --obg:#fdf0e0; --g:#166b34; --gbg:#e6f4ea; --n:#4a535c; --nbg:#e9ecef; --v:#5a3ea8; --vbg:#efeafb; }
+@media (prefers-color-scheme:dark) { :root { color-scheme:dark; --bg:#14171a; --s:#1e2226; --s2:#2a2f34; --tx:#f1f3f5; --tx2:#c3cad1; --tx3:#9aa4ae; --line:#363d44; --ac:#86b4f8; --acbg:#22334d;
+  --r:#ff9c94; --rbg:#43201d; --o:#ffc27a; --obg:#42301a; --g:#8bd7a2; --gbg:#1b3624; --n:#c3cad1; --nbg:#2f353b; --v:#c6b4ff; --vbg:#322a4c; }
+  .leaflet-tile-pane { filter:brightness(.75) contrast(1.08) saturate(.85); } }
+[hidden] { display:none !important; }
+* { box-sizing:border-box; }
+html { -webkit-text-size-adjust:100%; }
+body { margin:0; background:var(--bg); color:var(--tx); font:15px/1.5 -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+button, input { font:inherit; color:inherit; }
+button { cursor:pointer; }
+:focus-visible { outline:2px solid var(--ac); outline-offset:1px; }
+.top { position:sticky; top:0; z-index:900; background:var(--s); border-bottom:1px solid var(--line); }
+.in { max-width:1360px; margin:0 auto; padding:10px 16px; }
+.hd { display:flex; gap:10px 16px; align-items:center; flex-wrap:wrap; }
+h1 { font-size:19px; margin:0; font-weight:700; }
+.fresh { border:0; background:none; padding:4px 0; color:var(--tx2); font-size:13px; text-align:left; }
+.fresh.bad { color:var(--r); font-weight:600; }
+.find { position:relative; flex:1 1 280px; max-width:460px; margin-left:auto; }
+.find input { width:100%; height:42px; padding:0 12px; border:1px solid var(--line); border-radius:8px; background:var(--bg); font-size:16px; }
+.sug { position:absolute; left:0; right:0; top:46px; background:var(--s); border:1px solid var(--line); border-radius:8px; box-shadow:0 8px 24px rgba(0,0,0,.18); max-height:60vh; overflow:auto; }
+.sug button { display:block; width:100%; text-align:left; border:0; background:none; padding:9px 12px; border-bottom:1px solid var(--line); }
+.sug button:hover, .sug button:focus { background:var(--acbg); }
+.sug small, .muted { color:var(--tx3); }
+.sug small { display:block; }
+nav { display:flex; gap:4px; overflow-x:auto; margin-top:8px; scrollbar-width:thin; }
+nav button { border:0; background:none; padding:8px 12px; border-radius:8px; white-space:nowrap; color:var(--tx2); font-weight:600; min-height:40px; }
+nav button[aria-current=true] { background:var(--acbg); color:var(--ac); }
+main { max-width:1360px; margin:0 auto; padding:16px 16px 60px; }
+h2 { font-size:17px; margin:22px 0 8px; }
+h2:first-child { margin-top:0; }
+.tiles { display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:10px; margin-bottom:18px; }
+.tile { text-align:left; background:var(--s); border:1px solid var(--line); border-radius:10px; padding:12px 14px; }
+button.tile:hover { border-color:var(--ac); }
+.tile b { display:block; font-size:26px; line-height:1.15; font-variant-numeric:tabular-nums; }
+.tile span { color:var(--tx2); font-size:14px; }
+.bar { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:0 0 12px; }
+.chipb { border:1px solid var(--line); background:var(--s); border-radius:8px; padding:7px 11px; font-size:14px; min-height:38px; }
+.chipb[aria-pressed=true] { background:var(--acbg); border-color:var(--ac); color:var(--ac); font-weight:600; }
+.chip { display:inline-block; border-radius:6px; padding:1px 8px; font-size:13px; font-weight:600; white-space:nowrap; background:var(--nbg); color:var(--n); }
+.chip.r { background:var(--rbg); color:var(--r); } .chip.o { background:var(--obg); color:var(--o); } .chip.g { background:var(--gbg); color:var(--g); } .chip.v { background:var(--vbg); color:var(--v); } .chip.a { background:var(--acbg); color:var(--ac); }
+.place { background:var(--s); border:1px solid var(--line); border-radius:10px; margin-bottom:10px; padding:12px 14px; }
+.ph { display:flex; gap:6px 10px; flex-wrap:wrap; align-items:baseline; }
+.lnk { border:0; background:none; padding:0; color:var(--ac); font-weight:600; text-align:left; text-decoration:underline; text-underline-offset:2px; overflow-wrap:anywhere; }
+.ph .lnk { font-size:16px; font-weight:700; color:var(--tx); text-decoration:none; }
+.ph .lnk:hover { color:var(--ac); text-decoration:underline; }
+.ph .sp { margin-left:auto; }
+.it { margin-top:9px; padding-top:9px; border-top:1px solid var(--line); display:grid; grid-template-columns:96px minmax(0,1fr); gap:2px 12px; }
+.it p { margin:0; max-width:92ch; overflow-wrap:anywhere; }
+.it .d { color:var(--tx2); font-size:14px; }
+.tw { background:var(--s); border:1px solid var(--line); border-radius:10px; overflow:auto; }
+table { border-collapse:collapse; width:100%; font-size:14px; }
+th { text-align:left; color:var(--tx3); font-size:13px; font-weight:600; padding:9px 12px; border-bottom:1px solid var(--line); white-space:nowrap; }
+td { padding:9px 12px; border-bottom:1px solid var(--line); vertical-align:top; overflow-wrap:anywhere; }
+tr:last-child td { border-bottom:0; }
+.num { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.nw { white-space:nowrap; }
+.empty { background:var(--s); border:1px dashed var(--line); border-radius:10px; padding:26px; text-align:center; color:var(--tx2); }
+.veil { position:fixed; inset:0; background:rgba(0,0,0,.38); z-index:1500; }
+.card { position:fixed; top:0; right:0; bottom:0; width:min(560px, 100vw); background:var(--s); z-index:1600; overflow:auto; padding:0 18px 40px; box-shadow:-8px 0 30px rgba(0,0,0,.25); }
+.ch { position:sticky; top:0; background:var(--s); padding:14px 0 10px; border-bottom:1px solid var(--line); display:flex; gap:8px; align-items:flex-start; z-index:2; }
+.ch h2 { margin:0; font-size:19px; flex:1; overflow-wrap:anywhere; }
+.ch small { display:block; font-weight:400; font-size:14px; color:var(--tx2); }
+.ib { border:1px solid var(--line); background:var(--s); border-radius:8px; min-width:40px; height:40px; padding:0 10px; }
+.card h3 { font-size:15px; margin:20px 0 6px; }
+dl { display:grid; grid-template-columns:150px minmax(0,1fr); gap:6px 12px; margin:12px 0; font-size:14.5px; }
+dt { color:var(--tx3); } dd { margin:0; overflow-wrap:anywhere; }
+.li { padding:8px 0; border-bottom:1px solid var(--line); display:flex; gap:4px 10px; flex-wrap:wrap; align-items:baseline; }
+.li .muted { flex:1 1 100%; font-size:13.5px; }
+#map { height:min(72vh, 760px); min-height:380px; border:1px solid var(--line); border-radius:10px; }
+.mw { position:relative; }
+.mv { position:absolute; inset:0; z-index:800; border:0; background:transparent; display:flex; align-items:flex-end; justify-content:center; padding-bottom:14px; }
+.mv span { background:rgba(17,24,39,.88); color:#fff; font-size:14px; padding:7px 14px; border-radius:8px; }
+.pin { width:26px; height:26px; border-radius:50%; border:2px solid #fff; box-shadow:0 1px 4px rgba(0,0,0,.5); color:#fff; font-weight:700; font-size:13px; display:flex; align-items:center; justify-content:center; }
+.pin.sq { border-radius:5px; }
+.pin.r { background:#b3261e; } .pin.o { background:#b45f06; } .pin.g { background:#1b7f3e; } .pin.n { background:#68727c; }
+.meter { height:9px; min-width:140px; border-radius:5px; background:var(--s2); position:relative; overflow:hidden; } .meter i { position:absolute; left:0; top:0; bottom:0; background:var(--ac); } .meter.o i { background:#b45f06; } .meter.r i { background:#b3261e; }
+.act { display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:10px; }
+.act button { text-align:left; background:var(--s); border:1px solid var(--line); border-radius:10px; padding:12px 14px; }
+.act button:hover { border-color:var(--ac); } .act b { display:block; } .act span { color:var(--tx2); font-size:14px; }
+textarea { width:100%; min-height:220px; font:14px/1.5 ui-monospace, Menlo, Consolas, monospace; background:var(--bg); color:var(--tx); border:1px solid var(--line); border-radius:8px; padding:10px; }
+@media (max-width:720px) {
+  .in { padding:8px 12px; } main { padding:12px 12px 60px; } .find { max-width:none; margin-left:0; flex-basis:100%; }
+  .tiles { grid-template-columns:1fr 1fr; } .tile { padding:10px 12px; } .tile b { font-size:22px; }
+  .it { grid-template-columns:1fr; } dl { grid-template-columns:1fr; gap:0; } dd { margin-bottom:8px; }
+  table.stack thead { display:none; } table.stack tr { display:block; padding:10px 12px; border-bottom:1px solid var(--line); } table.stack td { display:block; padding:2px 0; border:0; text-align:left; white-space:normal; }
+  table.stack td[data-l]::before { content:attr(data-l) ': '; color:var(--tx3); } table.stack td:empty { display:none; }
+}
+</style>
+</head>
+<body>
+<header class="top"><div class="in">
+  <div class="hd"><h1>Κέντρο Διαχείρισης</h1><button class="fresh" id="fresh" data-v="sys">Αναμονή δεδομένων…</button>
+    <div class="find"><input id="q" type="search" autocomplete="off" aria-label="Αναζήτηση σε όλα" placeholder="Αγρός, πελάτης, όργανο ή πύλη" /><div class="sug" id="sug" hidden></div></div></div>
+  <nav id="nav" aria-label="Ενότητες"></nav>
+</div></header>
+<main id="out"><div class="empty">Φορτώνουν τα στοιχεία της Εποπτείας…</div></main>
+<div class="veil" id="veil" hidden></div>
+<aside class="card" id="card" role="dialog" aria-modal="true" aria-label="Στοιχεία" tabindex="-1" hidden></aside>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://admin.tago.io/dist/custom-widget.min.js"></script>
+<script id="cc-logic">
+'use strict';
+/* ═══ ΛΟΓΙΚΗ: χωρίς DOM, ώστε να δοκιμάζεται εκτός browser (analysis/test/control_center_check.mjs) ═══ */
+var H = 36e5, DAY = 864e5;
+var SILENT_H = 24;        // όργανο χωρίς πακέτο τόσες ώρες θεωρείται σιωπηλό
+var NEAR_KM = 15;         // πύλη εκτός δικτύου: ποιοι αγροί με σιωπηλά όργανα είναι γύρω της
+var WARN_DAYS = 30;       // ημέρες πριν από τη λήξη συνδρομής
+/* κάθε πηγή: κάθε πότε γράφεται, και μετά από πόσες ώρες θεωρείται ότι σταμάτησε */
+var SOURCES = [
+  { k:'fleet', n:'Υπολογισμός συμβουλών (πυρήνας)', every:'κάθε ώρα', late:2.5 },
+  { k:'tech',  n:'Έλεγχος πυλών και βλαβών', every:'κάθε ώρα', late:3 },
+  { k:'net',   n:'Σύνδεση πυλών (Actility)', every:'κάθε ώρα', late:3 },
+  { k:'tp',    n:'Πακέτα οργάνων (Actility)', every:'κάθε 6 ώρες', late:9 },
+  { k:'cons',  n:'Εγγραφές, αποθήκευση και ελλείψεις ρύθμισης', every:'μία φορά την ημέρα', late:27 },
+  { k:'guard', n:'Όρια TagoIO', every:'κάθε ώρα', late:3 },
+  { k:'wh',    n:'Αποθήκη', every:'κάθε μισή ώρα', late:26 },
+  { k:'subs',  n:'Πελάτες και συνδρομές', every:'κάθε μισή ώρα', late:26 }
+];
+var WHO = { visit:'Επίσκεψη', office:'Γραφείο', system:'Σύστημα' };
+/* Αρχή κοινού κώδικα με την καρτέλα «Τι λείπει από κάθε αγρό» (ο ελεγκτής απαιτεί να είναι ίδιος) */
+var ITEMS = {
+  noconf:   [1, 'καμία ρύθμιση', 'Δεν υπολογίζεται τίποτα για τον αγρό: ούτε άρδευση ούτε ασθένειες.', 'Συμπληρώστε τη φόρμα ρυθμίσεων από την αρχή.'],
+  nocrop:   [1, 'καλλιέργεια', 'Ο αγρός αντιμετωπίζεται ως σταθμός μετρήσεων, χωρίς καμία συμβουλή.', 'Δηλώστε την καλλιέργεια. Αν ο αγρός έχει μόνο όργανα, δηλώστε τον «μόνο μετρήσεις».'],
+  area:     [1, 'έκταση', 'Δεν υπολογίζεται ποσότητα νερού.', 'Ρωτήστε τον παραγωγό πόσα τετραγωνικά ποτίζει, όχι πόσο είναι όλο το κτήμα.'],
+  sys:      [1, 'σύστημα άρδευσης', 'Την ημέρα που χρειάζεται πότισμα δεν βγαίνει ποσότητα νερού.', 'Ρωτήστε αν ποτίζει με σταλάκτες, μικροεκτοξευτήρες ή καταιονισμό.'],
+  water:    [1, 'ποιότητα νερού', 'Την ημέρα που χρειάζεται πότισμα δεν βγαίνει ποσότητα νερού.', 'Δηλώστε την κατηγορία του νερού στη φόρμα.'],
+  baddate:  [2, 'λάθος ημερομηνία', 'Η ημερομηνία έναρξης δεν διαβάζεται, ή είναι πάνω από έναν χρόνο στο μέλλον. Το στάδιο της καλλιέργειας μετριέται από προκαθορισμένη ημερομηνία.', 'Ανοίξτε τη φόρμα και ξαναγράψτε την ημερομηνία. Προσέξτε το έτος.'],
+  date:     [2, 'ημερομηνία φύτευσης ή σποράς', 'Το στάδιο μετριέται από μια προκαθορισμένη ημερομηνία, συνήθως την 1η Ιανουαρίου. Από το στάδιο εξαρτώνται το βάθος ρίζας και το νερό.', 'Ρωτήστε τον παραγωγό πότε φύτεψε ή έσπειρε.'],
+  olddate:  [2, 'παλιά ημερομηνία φύτευσης', 'Ετήσια καλλιέργεια με ημερομηνία πριν από περισσότερους από 13 μήνες. Μάλλον έχει αλλάξει η καλλιέργεια και το στάδιο είναι λάθος.', 'Ρωτήστε τι υπάρχει σήμερα στον αγρό και πότε φυτεύτηκε.'],
+  soil:     [2, 'τύπος εδάφους', 'Τα όρια υγρασίας υπολογίζονται σαν να είναι το έδαφος πηλώδες.', 'Δηλώστε τον τύπο εδάφους, κατά προτίμηση από ανάλυση.'],
+  emit:     [2, 'παροχή και αποστάσεις σταλακτών', 'Το μέρος του εδάφους που βρέχεται υπολογίζεται με τυπική τιμή για στάγδην άρδευση, άρα και τα λίτρα.', 'Ρωτήστε παροχή σταλάκτη, απόσταση ανάμεσα στους σταλάκτες και ανάμεσα στις γραμμές.'],
+  rate:     [2, 'ρυθμός άρδευσης', 'Οι ώρες ποτίσματος υπολογίζονται με τυπικό ρυθμό, ή δεν γράφονται. Τα λίτρα δεν αλλάζουν.', 'Συμπληρώστε παροχή και αποστάσεις στη φόρμα· ο ρυθμός βγαίνει από αυτά.'],
+  cropareas:[2, 'έκταση κάθε καλλιέργειας', 'Ο αγρός έχει πολλές καλλιέργειες και η ποσότητα κάθε μίας υπολογίζεται για όλη την έκταση.', 'Δηλώστε τα τετραγωνικά που πιάνει κάθε καλλιέργεια.'],
+  ecw:      [2, 'μετρημένη αγωγιμότητα νερού', 'Το επιπλέον νερό για την ξέπλυση των αλάτων υπολογίζεται με τυπική τιμή της κατηγορίας νερού.', 'Μετρήστε το νερό με φορητό αγωγιμόμετρο και γράψτε την τιμή στη φόρμα.'],
+  depth:    [2, 'βάθος αισθητήρων εδάφους', 'Όπου λείπει το βάθος, θεωρείται 20 εκατοστά για τον ρηχό και 50 για τον βαθύ αισθητήρα.', 'Ρωτήστε τον τεχνικό σε τι βάθος μπήκε κάθε αισθητήρας.'],
+  depthorder:[2, 'βάθη αισθητήρων ανάποδα ή ίδια', 'Ο ρηχός αισθητήρας έχει δηλωθεί στο ίδιο βάθος με τον βαθύ ή πιο κάτω, οπότε η υγρασία κάθε βάθους μπορεί να μετρά με λάθος βάρος.', 'Ελέγξτε με τον τεχνικό ποιος αισθητήρας είναι σε ποιο βάθος.'],
+  cover:    [2, 'θερμοκήπιο ή ύπαιθρος', 'Ο αγρός θεωρείται ύπαιθρος: μετρά βροχή και αέρα.', 'Δηλώστε στη φόρμα αν η καλλιέργεια είναι καλυμμένη.'],
+  trans:    [2, 'φως που περνά το κάλυμμα', 'Θεωρείται ότι περνά το 65% του φωτός.', 'Δηλώστε την τιμή του καλύμματος από τον προμηθευτή.'],
+  position: [2, 'θέση στη φόρμα', 'Χρησιμοποιείται η θέση που γράφτηκε όταν δημιουργήθηκε ο αγρός ή, αν δεν υπάρχει, γεωγραφικό πλάτος Κρήτης.', 'Βάλτε το σημάδι στον χάρτη της φόρμας.'],
+  posdiff:  [3, 'δύο διαφορετικές θέσεις', 'Η θέση της φόρμας απέχει πάνω από 2 χιλιόμετρα από τη θέση που γράφτηκε όταν δημιουργήθηκε ο αγρός.', 'Βρείτε ποια είναι η σωστή και αποθηκεύστε ξανά τη φόρμα.'],
+  dateperennial:[3, 'ημερομηνία έναρξης περιόδου', 'Στις πολυετείς καλλιέργειες η περίοδος αρχίζει την 1η Ιανουαρίου, αν δεν δηλωθεί άλλη ημερομηνία.', 'Δηλώστε την ημερομηνία στη φόρμα, αν διαφέρει.'],
+  elev:     [3, 'υψόμετρο', 'Θεωρείται 100 μέτρα. Η επίδραση στο νερό είναι μικρή.', 'Συμπληρώστε το υψόμετρο στη φόρμα.'],
+  plants:   [3, 'αριθμός φυτών', 'Τα λίτρα δεν αλλάζουν. Δεν μπορεί να ελεγχθεί αν τα λίτρα ανά φυτό είναι λογικά.', 'Ρωτήστε πόσα φυτά υπάρχουν.'],
+  purpose:  [3, 'σκοπός εγγραφής', 'Χωρίς δήλωση θεωρείται αγρός με καλλιέργεια. Η συμβουλή δεν αλλάζει.', 'Το συμπληρώνει το γραφείο, όχι ο παραγωγός.']
+};
+/* Τέλος κοινού κώδικα */
+/* Αρχή κοινού κώδικα με την καρτέλα «Χάρτης συστήματος» (ο ελεγκτής απαιτεί να είναι ίδιος) */
+var TYPE = { s2120:'μετεωρολογικός σταθμός', se0x:'σόνδα εδάφους', lse02:'σόνδα εδάφους', lse01:'σόνδα εδάφους', se01_ls:'σόνδα εδάφους',
+  lms01_ls:'αισθητήρας φύλλου', em300_th:'θερμοκρασία–υγρασία αέρα', em320_th:'θερμοκρασία–υγρασία αέρα', uc511:'ελεγκτής βάνας', aglwpp01:'μετρητής πίεσης' };
+function typeName(t){ return TYPE[t] ? TYPE[t] + ' (' + t.toUpperCase() + ')' : (t ? t.toUpperCase() : 'χωρίς τύπο'); }
+function build(cons, tp, net){
+  var T0 = cons.time, TA = tp ? tp.time : null;
+  var fieldId = {}; cons.fld.forEach(function(f, k){ fieldId[f.i] = k; });
+  var F = cons.fld.map(function(f, k){
+    var bMs = f.b ? Date.parse(f.b + ':00Z') : null;
+    return { k:k, id:f.i, n:f.n, c:f.c || '', pu:f.pu || '', cr:f.cr || '', sb:!!f.sb, ca:f.ca || '', hotel:f.p === 'hotel_volta', sa:f.sa || '', se:f.se || '',
+      bMs:bMs, calc:bMs ? (T0 - bMs <= 6 * H ? 'now' : 'old') : 'none', ins:[] }; });
+  var byE = {}, byN = {}, used = {};
+  (tp ? tp.items : []).forEach(function(a, i){ a._i = i; if (a.e && a.e.length === 8) byE[a.e] = a; byN[String(a.n || '').toLowerCase()] = a; });
+  var I = [], gws = [], internal = [];
+  cons.dev.forEach(function(x){
+    if (fieldId[x.i] != null) return;
+    if (x.g) { gws.push(x); return; }
+    var decl = (x.f || []).filter(function(k){ return F[k] && F[k].id !== x.i; });
+    if (!x.a && !decl.length) { internal.push(x); return; }
+    var a = (x.u && byE[x.u]) || byN[String(x.n || '').toLowerCase()] || null; if (a) used[a._i] = 1;
+    var r = { id:x.i, n:x.n, t:x.t || '', f:decl, tago:true, lora:!!x.a, act:a, c24:x.c24, perDay:x.c7 == null ? null : x.c7 / 7, s:x.s || 0, ret:x.r, w:!!x.w, err:!!x.e, flags:{} };
+    var tl = x.l ? new Date(x.l).getTime() : null;
+    if (a) { r.last = a.u || null; r.src = 'Actility'; r.alive = !!(a.u && TA - a.u < 24 * H); r.pk = a.k == null ? null : a.k; r.per = a.p; r.sf = a.s; r.dom = a.d || '';
+      r.age = a.u ? (TA - a.u) / DAY : null; }
+    else { r.last = tl; r.src = 'TagoIO'; r.alive = (x.c24 || 0) > 0; r.pk = null; r.age = tl ? (T0 - tl) / DAY : null; }
+    r.never = !r.alive && !(a && a.u) && !r.s && !(x.c7 > 0) && !tl;
+    r.st = r.alive ? (decl.length ? 'A' : 'B') : (r.never && !decl.length ? 'E' : (decl.length ? 'C' : 'D'));
+    if (decl.length > 1) r.flags.multi = 1;
+    if (r.w && decl.length) r.flags.stale = 1;
+    if (r.lora && !a && tp) r.flags.noact = 1;
+    if (a && a.u && a.u <= T0 && a.u >= T0 - 24 * H && !r.err && (x.c24 || 0) === 0) r.flags.broken = 1;   // πακέτο ΜΕΣΑ στο 24ωρο που μέτρησε το TagoIO, καμία εγγραφή
+    if (a && (x.c24 || 0) > 0 && (!a.u || a.u < T0 - 24 * H)) r.flags.derived = 1;                      // κανένα πακέτο στο ίδιο 24ωρο, κι όμως εγγραφές
+    if (a && r.alive && a.p != null && a.p >= 0.3) r.flags.weak = 1;
+    if (!r.alive && !r.never && r.age != null && r.age > 30) r.flags.sil30 = 1;
+    var m = /^(\d+)m/.exec(String(x.r || ''));
+    if (!r.alive && r.s > 0 && r.last && m) { var e = new Date(r.last); e.setUTCMonth(e.getUTCMonth() + Number(m[1]) + 1); r.exp = e.getTime(); }
+    I.push(r); decl.forEach(function(k){ F[k].ins.push(r); });
+  });
+  (tp ? tp.items : []).forEach(function(a){ if (used[a._i]) return;
+    I.push({ id:'tp' + a._i, n:a.n, t:'', f:[], tago:false, lora:true, act:a, c24:null, perDay:null, s:0, ret:'', w:false, flags:{}, last:a.u || null, src:'Actility',
+      alive:!!(a.u && TA - a.u < 24 * H), pk:a.k == null ? null : a.k, per:a.p, sf:a.s, dom:a.d || '', age:a.u ? (TA - a.u) / DAY : null, st:'X' }); });
+
+  /* εγγραφές αγρών: ίδια / υποσύνολα / χωρίς δικό τους όργανο */
+  var cnt = {}; F.forEach(function(f){ f.ins.forEach(function(r){ cnt[r.id] = (cnt[r.id] || 0) + 1; }); });
+  F.forEach(function(f){ f.key = f.ins.map(function(r){ return r.id; }).sort().join(',');
+    f.own = f.ins.filter(function(r){ return cnt[r.id] === 1; }).length; f.ownAlive = f.ins.filter(function(r){ return cnt[r.id] === 1 && r.alive; }).length; f.alive = f.ins.filter(function(r){ return r.alive; }).length; f.same = []; f.sub = []; });
+  var sets = {}; F.forEach(function(f){ if (f.key) (sets[f.key] = sets[f.key] || []).push(f); });
+  Object.keys(sets).forEach(function(k){ var L = sets[k]; if (L.length > 1) L.forEach(function(f){ f.same = L.filter(function(g){ return g !== f; }); }); });
+  F.forEach(function(f){ if (!f.key) return; var ids = {}; f.ins.forEach(function(r){ ids[r.id] = 1; });
+    F.forEach(function(g){ if (g === f || !g.key || g.key === f.key || g.ins.length <= f.ins.length) return; var gi = {}; g.ins.forEach(function(r){ gi[r.id] = 1; });
+      if (f.ins.every(function(r){ return gi[r.id]; })) f.sub.push(g); }); });
+  F.forEach(function(f){
+    f.kind = !f.ins.length ? 'empty' : f.same.length ? 'same' : f.sub.length ? 'sub' : f.own === 0 ? 'noown' : 'ok';
+    if (f.kind === 'noown') { var o = {}; f.ins.forEach(function(r){ r.f.forEach(function(k){ if (k !== f.k) o[k] = 1; }); }); f.shared = Object.keys(o).map(function(k){ return F[k]; }); } });
+  var dk = Object.keys(sets).filter(function(k){ return !sets[k][0].sub.length; }), distinct = dk.length;
+  var hotelSets = dk.filter(function(k){ return sets[k].some(function(f){ return f.hotel; }); }).length;
+
+  var CU = {}; F.forEach(function(f){ var c = f.c || '(χωρίς πελάτη)'; (CU[c] = CU[c] || { c:c, f:[], ins:{} }).f.push(f); f.ins.forEach(function(r){ CU[c].ins[r.id] = r; }); });
+  var customers = Object.keys(CU).map(function(c){ var o = CU[c], L = Object.keys(o.ins).map(function(k){ return o.ins[k]; });
+    return { c:c, f:o.f, nIns:L.length, alive:L.filter(function(r){ return r.alive; }).length, calc:o.f.filter(function(f){ return f.calc === 'now'; }).length,
+      dup:o.f.filter(function(f){ return f.kind === 'same' || f.kind === 'sub' || f.kind === 'noown'; }).length, s:L.reduce(function(a, r){ return a + r.s / Math.max(1, r.f.length); }, 0) }; })
+    .sort(function(a, b){ return b.f.length - a.f.length || a.c.localeCompare(b.c, 'el'); });
+
+  var bs = net && net.md && Array.isArray(net.md.bs) ? net.md.bs.slice() : [];
+  return { T0:T0, TA:TA, TN:net ? net.time : null, F:F, I:I, gws:gws, internal:internal, customers:customers, distinct:distinct, hotelSets:hotelSets, bs:bs, hasTp:!!tp,
+    nDev:cons.dev.length, sum:cons.sum, nCust:Object.keys(CU).filter(function(c){ return c !== '(χωρίς πελάτη)'; }).length };
+}
+/* Τέλος κοινού κώδικα */
+
+function plural(n, one, many){ return n + ' ' + (n === 1 ? one : many); }
+function tms(t){ var n = t ? new Date(t).getTime() : NaN; return isFinite(n) ? n : 0; }
+function fold(s){ return String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ς/g, 'σ').trim(); }
+function gapItem(c){ return ITEMS[c] || [3, c, 'Νέος κωδικός που δεν γνωρίζει η σελίδα.', '']; }
+function distKm(a, b){ var R = 6371, r = Math.PI / 180, dy = (b.y - a.y) * r, dx = (b.x - a.x) * r;
+  var s = Math.pow(Math.sin(dy / 2), 2) + Math.cos(a.y * r) * Math.cos(b.y * r) * Math.pow(Math.sin(dx / 2), 2); return 2 * R * Math.asin(Math.min(1, Math.sqrt(s))); }
+function pos(y, x){ if (y == null || x == null || y === '' || x === '') return null; y = Number(y); x = Number(x);
+  return y >= 33.5 && y <= 42.5 && x >= 19 && x <= 30.5 ? { y:y, x:x } : null; }
+
+/* ── εισαγωγή: κρατάμε κάθε εγγραφή μία φορά και διαλέγουμε ρητά τη νεότερη ── */
+var KNOWN = /^(consumption_(chunk|summary)|tp_(device_chunk|network)|fleet_(field|summary)|tech_tasks|map_field|gateway_(row|summary|roster)|warehouse_(chunk|summary)|subs_(chunk|summary)|read_guard)$/;
+function take(S, rows){ (rows || []).forEach(function(r){ if (r && KNOWN.test(r.variable)) S.rows[r.id || [r.variable, r.group, r.value, r.time].join('|')] = r; }); }
+function newest(L){ return L.reduce(function(a, r){ return !a || tms(r.time) > tms(a.time) ? r : a; }, null); }
+/* νεότερη ΠΛΗΡΗΣ ομάδα κομματιών. Μισή ομάδα δεν χρησιμοποιείται ποτέ: θα έδειχνε λιγότερα όργανα από όσα υπάρχουν. */
+function fullGroup(chunks, sums, partOf){
+  var G = {}; chunks.forEach(function(r){ var g = String(r.group || ''); if (g) (G[g] = G[g] || { p:{}, s:null }).p[partOf(r)] = r; });
+  (sums || []).forEach(function(r){ var g = String(r.group || ''); if (g) (G[g] = G[g] || { p:{}, s:null }).s = r; });
+  function t(o){ return o.s ? tms(o.s.time) : Math.max.apply(null, Object.keys(o.p).map(function(k){ return tms(o.p[k].time); }).concat([0])); }
+  var out = null;
+  Object.keys(G).sort(function(a, b){ return t(G[b]) - t(G[a]); }).some(function(g){ var o = G[g], ks = Object.keys(o.p); if (sums && !o.s) return false;
+    var n = Number(((o.s || o.p[ks[0]] || {}).metadata || {}).parts) || 0; if (!n) return false; var L = [];
+    for (var i = 0; i < n; i++) { if (!o.p[i]) return false; L.push(o.p[i]); }
+    out = { list:L, sum:o.s ? o.s.metadata || {} : {}, time:t(o), g:Number(g) || 0 }; return true; });
+  return out;
+}
+function mdPart(r){ return Number((r.metadata || {}).part); }
+function items(g){ return g.list.reduce(function(a, r){ return a.concat((r.metadata || {}).items || []); }, []); }
+function collect(S){
+  var by = {}; Object.keys(S.rows).forEach(function(k){ var r = S.rows[k]; (by[r.variable] = by[r.variable] || []).push(r); });
+  function v(k){ return by[k] || []; }
+  var D = { t:{} }, c = fullGroup(v('consumption_chunk'), v('consumption_summary'), mdPart);
+  if (c) { var dev = [], fld = []; c.list.forEach(function(r){ var m = r.metadata || {}; if (m.kind === 'fld') fld = fld.concat(m.items || []); else dev = dev.concat(m.items || []); });
+    D.cons = { dev:dev, fld:fld, sum:c.sum, time:c.time }; D.t.cons = c.time; }
+  var tp = fullGroup(v('tp_device_chunk'), null, mdPart); if (tp) { D.tp = { items:items(tp), time:tp.g || tp.time }; D.t.tp = D.tp.time; }
+  var n = newest(v('tp_network')); if (n) { D.net = { md:n.metadata || {}, time:tms(n.time) }; D.t.net = D.net.time; }
+  var w = fullGroup(v('warehouse_chunk'), v('warehouse_summary'), function(r){ return Number(r.value); }); if (w) { D.wh = items(w); D.t.wh = w.time; }
+  var s = fullGroup(v('subs_chunk'), v('subs_summary'), mdPart); if (s) { D.subs = items(s); D.t.subs = s.time; }
+  var t = newest(v('tech_tasks')); if (t) { D.tech = (t.metadata || {}).tasks || []; D.t.tech = tms(t.time); }
+  var fs = newest(v('fleet_summary')); if (fs) { D.fsum = fs.metadata || {}; D.t.fleet = tms(fs.time); }
+  var g = newest(v('read_guard')); if (g) { D.guard = { md:g.metadata || {}, text:String(g.value || '') }; D.t.guard = tms(g.time); }
+  var r = newest(v('gateway_roster')); D.roster = r ? (r.metadata || {}).list || [] : [];
+  /* μία εγγραφή ανά αγρό ή πύλη: η νεότερη, και μόνο αν ανήκει στον τελευταίο γύρο (αλλιώς θα έμεναν διαγραμμένοι αγροί) */
+  function latest(L, key){ var o = {}, top = 0; L.forEach(function(x){ var k = key(x); if (!k) return; top = Math.max(top, tms(x.time)); if (!o[k] || tms(x.time) > tms(o[k].time)) o[k] = x; });
+    Object.keys(o).forEach(function(k){ if (top - tms(o[k].time) > 3 * H) delete o[k]; }); return o; }
+  D.map = latest(v('map_field'), function(x){ return (x.metadata || {}).i; });
+  D.gwRow = latest(v('gateway_row'), function(x){ return String(x.value || ''); });
+  D.fleet = {}; var fl = latest(v('fleet_field').map(function(x){ var o = null; try { o = JSON.parse((x.metadata || {}).text || 'null'); } catch (_e) {} return { time:x.time, o:o }; }), function(x){ return x.o && x.o.i ? String(x.o.i) : ''; });
+  Object.keys(fl).forEach(function(k){ D.fleet[k] = fl[k].o; });
+  return D;
+}
+
+/* ── ένα μοντέλο για όλα ── */
+function model(D, now){
+  if (!D.cons) return null;
+  var M = build(D.cons, D.tp || null, D.net || null); M.now = now; M.D = D;
+  M.byName = {}; M.I.forEach(function(r){ M.byName[String(r.n)] = r; r.tasks = []; r.faults = []; r.gs = []; });
+  M.byId = {}; M.I.forEach(function(r){ M.byId[r.id] = r; });
+  var fleetKeys = Object.keys(D.fleet);
+  M.F.forEach(function(f, k){ var raw = D.cons.fld[k];
+    f.g = Array.isArray(raw.g) ? raw.g : null; f.measuring = !!raw.pp; f.items = [];
+    f.map = D.map[f.id] ? D.map[f.id].metadata : null; f.p = f.map ? pos(f.map.y, f.map.x) : null;
+    var fk = fleetKeys.filter(function(x){ return x.length >= 5 && String(f.id).slice(-x.length) === x; })[0]; f.fl = fk ? D.fleet[fk] : null;
+    if (!f.p && f.fl) f.p = pos(f.fl.y, f.fl.x);
+    ((f.map || {}).dv || []).forEach(function(d){ var r = M.byName[d.n]; if (r && Array.isArray(d.gs) && d.gs.length) r.gs = d.gs; });
+    ((f.fl || {}).d || []).forEach(function(d){ var r = M.byName[d.n]; if (!r) return; if (d.b) r.bat = String(d.b); if (d.l) r.low = 1; });
+    ((f.fl || {}).z || []).forEach(function(z){ var r = M.byName[z.d]; if (r && !r.faults.some(function(q){ return q.t === z.t; })) r.faults.push({ t:String(z.t || ''), w:String(z.w || ''), c:String(z.c || '') }); }); });
+  (D.wh || []).forEach(function(x){ var r = M.byId[x.i]; if (r) { r.wh = x; if (x.e) r.eui = x.e; if (x.k) r.note = x.k; } });
+  M.I.forEach(function(r){ var b = r.act && r.act.b; if (!r.bat && b >= 1 && b <= 254) r.bat = Math.round(100 * b / 254) + '%'; });
+
+  /* πύλες: δίκτυο (Actility) + κατάλογος TagoIO + ποια όργανα τις ακούν */
+  var GW = {}; M.G = [];
+  function gw(code, id){ var k = code || id; if (!GW[k]) { GW[k] = { id:k, code:code || '', items:[], ins:[] }; M.G.push(GW[k]); } return GW[k]; }
+  M.bs.forEach(function(b){ var g = gw(b.l, null); g.net = b; g.name = b.n; g.p = pos(b.la, b.lo); });
+  D.roster.forEach(function(r){ var g = gw(r.lrr, r.id); g.reg = r; g.netName = g.name; g.name = r.name || g.name; g.storage = !!r.storage; g.off = r.off || ''; g.p = pos(r.lat, r.lng) || g.p; });
+  Object.keys(D.gwRow).forEach(function(c){ var m = D.gwRow[c].metadata || {}, g = gw(c, null); g.row = m; if (!g.p && m.location) g.p = pos(m.location.lat, m.location.lng); });
+  M.gwBy = GW;
+  M.I.forEach(function(r){ r.gs.forEach(function(x){ var g = GW[x[0]]; if (g) g.ins.push(r); }); });
+  M.G.forEach(function(g){ if (!g.name) g.name = 'Πύλη ' + g.id; var n = g.net, age = n && n.u && M.TN ? (M.TN - n.u) / H : null; g.age = age;
+    g.st = g.storage && !(n && n.c === 'CNX') ? 'store' : n ? (n.c === 'CNX' ? (age == null || age > 24 ? 'quiet' : 'ok') : n.c === 'NEVERCNX' ? 'never' : 'down') : g.row && Number(g.row.age_h) < 24 ? 'heard' : 'unseen'; });
+
+  /* όργανα: μία κατάσταση που διαβάζεται αμέσως */
+  M.I.forEach(function(r){ r.k = r.st === 'X' ? 'notago' : r.st === 'B' ? 'orphan' : r.st === 'C' ? 'silent' : (r.st === 'E' || (r.st === 'D' && r.w)) ? 'store' : r.st === 'D' ? 'idle' :
+    r.faults.length || r.flags.broken ? 'fault' : r.flags.weak ? 'weak' : 'ok'; });
+
+  /* πελάτες: ονόματα από τους αγρούς, στοιχεία επικοινωνίας και λήξη από τις συνδρομές */
+  M.C = []; var cu = {};
+  M.F.forEach(function(f){ var key = fold(f.c) || '-'; if (!cu[key]) { cu[key] = { id:key, n:f.c || 'Χωρίς πελάτη', f:[], none:!f.c }; M.C.push(cu[key]); } cu[key].f.push(f); f.cust = cu[key]; });
+  var sf = {}; (D.subs || []).forEach(function(x){ if (x.k === 'f') sf[x.i] = x; });
+  (D.subs || []).forEach(function(x){ if (x.k !== 'c') return; var key = fold(x.n), c = cu[key]; if (!c) { c = cu[key] = { id:key || x.i, n:x.n || '—', f:[] }; M.C.push(c); } c.mail = x.m || ''; c.tel = x.p || ''; });
+  M.F.forEach(function(f){ var x = sf[f.id]; f.sub = x || null; f.end = (x && x.e) || f.se || ''; f.subState = x ? x.s : ''; f.dash = x && x.d ? x.d : '';
+    var t = /^\d{4}-\d{2}-\d{2}/.test(f.end) ? Date.parse(f.end.slice(0, 10) + 'T23:59:59Z') : NaN; f.daysLeft = isFinite(t) ? Math.floor((t - now) / DAY) : null; });
+  M.stamps = SOURCES.map(function(s){ var t = D.t[s.k] || 0; return { k:s.k, n:s.n, every:s.every, t:t, h:t ? (now - t) / H : null, late:!t || (now - t) / H > s.late }; });
+  M.places = places(M); return M;
+}
+
+/* ── τι θέλει παρέμβαση: μία κάρτα ανά τόπο, με όλους τους λόγους μέσα ── */
+function places(M){
+  var P = {}, D = M.D;
+  function add(key, type, name, sub, it){ var p = P[key] || (P[key] = { key:key, type:type, name:name, sub:sub || '', items:[] }); p.items.push(it); }
+  function addF(f, it){ add('f:' + f.id, 'field', f.n, f.c, it); f.items.push(it); }
+  function addG(g, it){ add('g:' + g.id, 'gw', g.name, 'πύλη', it); g.items.push(it); }
+  var byN = {}; M.F.forEach(function(f){ (byN[f.n] = byN[f.n] || []).push(f); });
+  function I(who, sev, t, why, act, dev){ return { who:who, sev:sev, t:t, why:why || '', act:act || '', dev:dev || [] }; }
+
+  /* 1 · εργασίες που βρήκε ο ωριαίος έλεγχος. Όταν σίγησε ολόκληρος ο αγρός, η χωριστή λίστα σιωπηλών οργάνων δεν ξαναγράφεται. */
+  var T = (D.tech || []).map(function(x){ return { x:x, dev:String(x.dev || '').split(/\s*,\s*/).filter(Boolean) }; });
+  var whole = {}; T.forEach(function(o){ if (o.x.kind === 'site_silence') whole[o.x.field] = o.dev; });
+  T.forEach(function(o){ var x = o.x, sev = x.sev === 3 || x.sev === 1 ? x.sev : 2;
+    if (x.kind === 'silent_in_field' && whole[x.field] && o.dev.every(function(d){ return whole[x.field].indexOf(d) >= 0; })) return;
+    var it = I(x.kind === 'wrong_field' || sev === 1 ? 'office' : 'visit', sev, x.title || 'Έλεγχος', x.why, x.action, o.dev);
+    var fs = []; String(x.field || '').split(' + ').forEach(function(n){ fs = fs.concat(byN[n] || []); });
+    if (byN[x.field]) fs = byN[x.field];
+    /* το ίδιο όνομα σε δύο εγγραφές: κρατάμε όσες έχουν πράγματι το όργανο */
+    var own = fs.filter(function(f){ return f.ins.some(function(r){ return o.dev.indexOf(r.n) >= 0; }); }); if (own.length) fs = own;
+    if (fs.length) fs.forEach(function(f){ addF(f, it); }); else add('x:' + (x.field || x.dev), 'other', x.field && x.field !== 'χωρίς αγρό' ? x.field : (x.dev || 'Χωρίς αγρό'), '', it);
+    o.dev.forEach(function(d){ var r = M.byName[d]; if (r) r.tasks.push(it); }); });
+
+  M.F.forEach(function(f){
+    function told(n){ return f.items.some(function(i){ return i.dev.indexOf(n) >= 0; }); }
+    /* 2 · βλάβες που κατέγραψε ο πυρήνας, σε όργανα που δεν αναφέρθηκαν ήδη */
+    ((f.fl || {}).z || []).forEach(function(z){ if (told(z.d)) return; addF(f, I('visit', z.k ? 3 : 2, z.t || 'Βλάβη οργάνου', z.w, z.c, [z.d])); });
+    var low = f.ins.filter(function(r){ return r.low && r.alive && !told(r.n); });
+    if (low.length) addF(f, I('visit', 2, 'Χαμηλή μπαταρία', low.map(function(r){ return r.n + ' ' + r.bat; }).join(', '), 'Αλλαγή μπαταρίας στην επόμενη επίσκεψη.', low.map(function(r){ return r.n; })));
+    /* 3 · σιωπηλά όργανα που δεν αναφέρθηκαν πουθενά */
+    var sil = f.ins.filter(function(r){ return r.st === 'C' && !told(r.n); });
+    if (sil.length) { var only = sil.every(function(r){ return /^uc5/.test(r.t); });
+      addF(f, I(only ? 'office' : 'visit', only ? 1 : 2, plural(sil.length, 'όργανο δεν στέλνει', 'όργανα δεν στέλνουν'), sil.map(function(r){ return r.n + (r.age != null ? ' (' + plural(Math.max(1, Math.round(r.age)), 'ημέρα', 'ημέρες') + ')' : ''); }).join(', '),
+        only ? 'Ο ελεγκτής βάνας ανήκει στο θέμα των βανών. Ενημέρωσε τον Κώστα.' : 'Μπαταρία και κεραία, ή αφαίρεση από τον αγρό αν το όργανο δεν είναι πια εκεί.', sil.map(function(r){ return r.n; }))); }
+    if (f.fl && f.fl.e) addF(f, I('system', 3, 'Ο υπολογισμός απέτυχε στον τελευταίο γύρο', String(f.fl.e), 'Έλεγχος του πυρήνα. Ο παραγωγός βλέπει παλιότερη κάρτα.'));
+    /* 4 · ρύθμιση που λείπει */
+    var g = f.g || [], a = [1, 2, 3].map(function(t){ return g.filter(function(c){ return gapItem(c)[0] === t; }); });
+    if (g.length) { var lv = a[0].length ? 0 : a[1].length ? 1 : 2; function nm(L){ return L.map(function(c){ return gapItem(c)[1]; }).join(', '); }
+      addF(f, Object.assign(I('office', 3 - lv, ['Δεν βγαίνει ποσότητα νερού: λείπει ' + nm(a[0]), 'Υπολογισμός με τυπικές ή λάθος τιμές', 'Μικρές ελλείψεις ρύθμισης'][lv],
+        'Στη φόρμα θέλουν συμπλήρωση ή διόρθωση: ' + nm(a[0].concat(a[1], lv === 2 ? a[2] : [])) + '.', 'Άνοιξε την καρτέλα του αγρού για το τι χρειάζεται το καθένα.'), { gaps:1 })); }
+    if (!f.ins.length) addF(f, I('office', 1, 'Κανένα όργανο δηλωμένο', 'Η εγγραφή μετρά ως εγκατάσταση αλλά δεν μετρά τίποτα.', 'Δήλωση οργάνων ή διαγραφή της εγγραφής.'));
+    if (f.kind === 'same') addF(f, I('office', 1, 'Ίδια όργανα με άλλη εγγραφή', 'Τα ίδια ακριβώς όργανα έχει και: ' + f.same.map(function(x){ return x.n; }).join(', ') + '.', 'Απόφαση ποια εγγραφή μένει.'));
+    var rc = (f.map || {}).rc || {};
+    if (rc.v === 'far') addF(f, I('office', 2, 'Η θέση του αγρού μάλλον είναι λάθος', 'Η πλησιέστερη πύλη που ακούει τα όργανά του απέχει ' + String(rc.km).replace('.', ',') + ' χλμ.', 'Έλεγχος της θέσης στον χάρτη της φόρμας.'));
+    if (rc.v === 'nopos') addF(f, I('office', 2, 'Ο αγρός δεν έχει θέση στον χάρτη', '', 'Τοποθέτηση του σημαδιού στη φόρμα.'));
+    if ((f.map || {}).nm === 'dup') addF(f, I('office', 1, 'Το όνομα υπάρχει σε δύο εγγραφές', '', 'Μετονομασία της μίας, για να μη μπερδεύονται.'));
+    /* 5 · συνδρομή */
+    if (f.daysLeft != null && f.subState !== 'stopped' && f.subState !== 'paused') {
+      if (f.daysLeft < 0) addF(f, I('office', 2, 'Η συνδρομή έχει λήξει', 'Έληξε στις ' + f.end.slice(0, 10).split('-').reverse().join('/') + ' και ο αγρός παραμένει ενεργός.', 'Ανανέωση ή απόφαση παύσης στη «Διαχείριση Συνδρομών».'));
+      else if (f.daysLeft <= WARN_DAYS) addF(f, I('office', 2, 'Η συνδρομή λήγει σε ' + plural(f.daysLeft, 'ημέρα', 'ημέρες'), 'Λήγει στις ' + f.end.slice(0, 10).split('-').reverse().join('/') + '.', 'Επικοινωνία με τον πελάτη για ανανέωση.')); }
+  });
+
+  /* 6 · πύλες */
+  M.G.forEach(function(g){ if (g.st === 'ok' || g.st === 'heard' || g.st === 'store') return;
+    g.near = g.p ? M.F.filter(function(f){ return f.p && distKm(f.p, g.p) <= NEAR_KM && f.ins.some(function(r){ return r.st === 'C' && !/^uc5/.test(r.t); }); }) : [];
+    var near = g.near.length ? ' Γύρω της, ως ' + NEAR_KM + ' χλμ., έχουν σιωπηλά όργανα: ' + g.near.map(function(f){ return f.n; }).join(', ') + '.' : '';
+    var last = g.net && g.net.u ? ' Τελευταίο πακέτο ' + day(g.net.u) + '.' : g.off ? ' Τελευταίο πακέτο ' + g.off.split('-').reverse().join('/') + '.' : '';
+    if (g.st === 'down') addG(g, I('visit', g.near.length ? 3 : 2, 'Πύλη εκτός σύνδεσης', 'Το Actility δεν έχει σύνδεση με την πύλη' + (g.net.s ? ' από ' + day(g.net.s) : '') + '.' + last + near, 'Ρεύμα, δίκτυο ή κάρτα SIM στο σημείο. Αν έχει αποσυρθεί, δήλωσέ την στην αποθήκη.'));
+    if (g.st === 'quiet') addG(g, I('visit', 2, 'Πύλη συνδεδεμένη χωρίς πακέτα', 'Είναι συνδεδεμένη, αλλά δεν έλαβε πακέτο οργάνου το τελευταίο 24ωρο.' + last + near, 'Έλεγχος κεραίας, ή αν υπάρχει ακόμη όργανο κοντά της.'));
+    if (g.st === 'never') addG(g, I('office', 1, 'Πύλη που δεν συνδέθηκε ποτέ', 'Είναι δηλωμένη στο Actility και δεν έχει συνδεθεί ποτέ.', 'Εγκατάσταση, ή διαγραφή της δήλωσης.'));
+    if (g.st === 'unseen') addG(g, I('office', 1, 'Πύλη δηλωμένη ως εγκατεστημένη, άγνωστη στο δίκτυο', 'Υπάρχει στο TagoIO αλλά όχι στη λίστα του Actility που διαβάζουμε.' + last, 'Έλεγχος αν λειτουργεί ακόμη. Αν όχι, μεταφορά στην αποθήκη.')); });
+
+  /* 7 · όργανα εκτός αγρού: μία κάρτα ανά περίπτωση, όχι μία ανά όργανο */
+  function grp(key, name, L, sev, t, why, act){ if (L.length) add('q:' + key, 'list', name, '', Object.assign(I('office', sev, plural(L.length, t[0], t[1]), why, act, L.map(function(r){ return r.n; })), { go:key })); }
+  function F1(fn){ return M.I.filter(fn); }
+  grp('orphan', 'Όργανα χωρίς αγρό', F1(function(r){ return r.k === 'orphan'; }), 2, ['όργανο στέλνει χωρίς να ανήκει σε αγρό', 'όργανα στέλνουν χωρίς να ανήκουν σε αγρό'], 'Οι μετρήσεις τους γράφονται και δεν φαίνονται σε κανένα ταμπλό.', 'Δήλωση σε αγρό, ή απενεργοποίηση στο Actility.');
+  grp('notago', 'Όργανα μόνο στο Actility', F1(function(r){ return r.k === 'notago'; }), 1, ['όργανο υπάρχει στο Actility και όχι στο TagoIO', 'όργανα υπάρχουν στο Actility και όχι στο TagoIO'], 'Αν στείλουν, τα πακέτα τους χάνονται.', 'Καταχώρηση στο TagoIO, ή διαγραφή από το Actility.');
+  grp('broken', 'Πακέτα που δεν γράφονται', F1(function(r){ return r.flags.broken; }), 2, ['όργανο ακούγεται στο Actility αλλά δεν γράφει στο TagoIO', 'όργανα ακούγονται στο Actility αλλά δεν γράφουν στο TagoIO'], 'Το ίδιο 24ωρο έφτασαν πακέτα και δεν γράφτηκε καμία μέτρηση.', 'Έλεγχος δρομολόγησης στο Actility και αποκωδικοποιητή.');
+  grp('stale', 'Ετικέτα αποθήκης', F1(function(r){ return r.flags.stale; }), 1, ['όργανο σε αγρό έχει ακόμη ετικέτα αποθήκης', 'όργανα σε αγρό έχουν ακόμη ετικέτα αποθήκης'], 'Μετρούν λάθος στα διαθέσιμα της αποθήκης.', 'Αφαίρεση της ετικέτας storage.');
+
+  /* 8 · το ίδιο το σύστημα */
+  function sys(it){ add('s:sys', 'system', 'Το σύστημα', '', it); }
+  M.stamps.forEach(function(s){ if (s.late) sys(I('system', 3, 'Δεν ανανεώνεται: ' + s.n, s.t ? 'Τελευταία ενημέρωση ' + stamp(s.t) + '. Κανονικά γράφεται ' + s.every + '.' : 'Δεν υπάρχει καμία εγγραφή.', 'Έλεγχος της αντίστοιχης ανάλυσης στο TagoIO. Ως τότε τα στοιχεία αυτά είναι παλιά.')); });
+  var gd = D.guard ? D.guard.md : null; if (gd && gd.status && gd.status !== 'ok') (gd.checks || []).forEach(function(c){ sys(I('system', c.sev === 'fault' ? 3 : 2, 'Όριο TagoIO', c.text_el, 'Βρες ποια ανάλυση ή εξαγωγή καταναλώνει.')); });
+  var fs = D.fsum || {}; if (Array.isArray(fs.files)) { var bad = fs.files.filter(function(x){ return !x.c; }); if (bad.length) sys(I('system', 3, 'Αρχείο οθόνης δεν απαντά', bad.map(function(x){ return String(x.p).split('/').pop(); }).join(', '), 'Ξανανέβασμα του αρχείου από το αποθετήριο.')); }
+
+  var out = Object.keys(P).map(function(k){ var p = P[k]; p.items.sort(function(a, b){ return b.sev - a.sev || (a.who === 'visit' ? -1 : 0) - (b.who === 'visit' ? -1 : 0); });
+    p.sev = p.items[0].sev; p.who = {}; p.items.forEach(function(i){ if (i.sev > 1) p.who[i.who] = 1; }); return p; });
+  var ord = { system:0, field:1, gw:2, other:3, list:4 };
+  return out.sort(function(a, b){ return b.sev - a.sev || (b.who.visit || 0) - (a.who.visit || 0) || ord[a.type] - ord[b.type] || b.items.length - a.items.length || a.name.localeCompare(b.name, 'el'); });
+}
+function stamp(ms){ return ms ? new Date(ms).toLocaleString('el-GR', { hour12:false, day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit', timeZone:'Europe/Athens' }) : '—'; }
+function day(ms){ return ms ? new Date(ms).toLocaleDateString('el-GR', { day:'2-digit', month:'2-digit', year:'numeric', timeZone:'Europe/Athens' }) : '—'; }
+
+/* ── αναζήτηση σε όλα μαζί ── */
+function search(M, q){
+  var w = fold(q).split(/\s+/).filter(Boolean); if (!w.length) return [];
+  function hit(s){ s = fold(s); return w.every(function(x){ return s.indexOf(x) >= 0; }); }
+  var out = [];
+  M.C.forEach(function(c){ if (hit(c.n)) out.push({ k:'c', id:c.id, n:c.n, s:'πελάτης · ' + plural(c.f.length, 'αγρός', 'αγροί') }); });
+  M.F.forEach(function(f){ if (hit(f.n + ' ' + f.id)) out.push({ k:'f', id:f.id, n:f.n, s:'αγρός · ' + (f.c || 'χωρίς πελάτη') }); });
+  M.G.forEach(function(g){ if (hit(g.name + ' ' + (g.netName || '') + ' ' + g.id)) out.push({ k:'g', id:g.id, n:g.name, s:'πύλη' }); });
+  M.I.forEach(function(r){ if (hit(r.n + ' ' + (r.eui || '') + ' ' + typeName(r.t))) out.push({ k:'i', id:r.id, n:r.n, s:'όργανο · ' + typeName(r.t) + (r.f.length ? ' · ' + r.f.map(function(k){ return M.F[k].n; }).join(', ') : '') }); });
+  return out;
+}
+function visitText(M){
+  var L = M.places.filter(function(p){ return p.who.visit; });
+  return 'Επισκέψεις · ' + stamp(M.now) + '\n' + L.map(function(p, i){ return '\n' + (i + 1) + '. ' + p.name + (p.sub ? ' (' + p.sub + ')' : '') + '\n' +
+    p.items.filter(function(x){ return x.who === 'visit' && x.sev > 1; }).map(function(x){ return '   - ' + x.t + (x.dev.length ? ' [' + x.dev.join(', ') + ']' : '') + (x.act ? '\n     ' + x.act : ''); }).join('\n'); }).join('\n');
+}
+</script>
+<script>
+'use strict';
+var S = { rows:{} }, M = null, U = { v:'home', who:'all', small:false, ins:'field', fld:'all', gw:'on', q:'', stack:[], c:null, mapOn:false }, MAP = null;
+var VIEWS = [['home', 'Σήμερα'], ['fld', 'Αγροί και πελάτες'], ['ins', 'Όργανα'], ['gw', 'Πύλες'], ['map', 'Χάρτης'], ['sys', 'Σύστημα και όρια'], ['act', 'Ενέργειες']];
+/* κατάσταση → [σύντομο κείμενο, χρώμα, τι σημαίνει] */
+var IK = { ok:['Στέλνει', 'g', 'Έστειλε πακέτο το τελευταίο 24ωρο.'], weak:['Χάνει πακέτα', 'o', 'Στέλνει, αλλά χάνεται πάνω από το 30% των πακέτων του. Οι μετρήσεις έχουν κενά.'], fault:['Στέλνει, με βλάβη', 'r', 'Στέλνει, αλλά μια μέτρησή του είναι λάθος ή λείπει.'],
+  silent:['Δεν στέλνει', 'r', 'Είναι δηλωμένο σε αγρό και δεν έστειλε πακέτο πάνω από 24 ώρες.'], orphan:['Στέλνει, χωρίς αγρό', 'o', 'Οι μετρήσεις του δεν φαίνονται σε κανένα ταμπλό.'], idle:['Σιωπηλό, χωρίς αγρό', 'n', 'Είχε στείλει παλιότερα. Σήμερα δεν στέλνει και δεν ανήκει κάπου.'],
+  store:['Αποθήκη', 'n', 'Δεν ανήκει σε αγρό και δεν στέλνει.'], notago:['Μόνο στο Actility', 'v', 'Υπάρχει στο δίκτυο, όχι στο TagoIO.'] };
+var GK = { ok:['Λειτουργεί', 'g'], heard:['Λειτουργεί', 'g'], quiet:['Συνδεδεμένη χωρίς πακέτα', 'o'], down:['Εκτός σύνδεσης', 'r'], never:['Δεν συνδέθηκε ποτέ', 'n'], unseen:['Άγνωστη στο δίκτυο', 'n'], store:['Αποθήκη', 'n'] };
+var WC = { visit:'r', office:'a', system:'v' };
+/* σελίδες με φόρμες ή εντολές: μένουν όπου είναι, από εδώ μόνο ανοίγουν */
+var PAGES = [['683eec480225cd000ab759ae', 'Καταχώρηση Συσκευής', 'Νέο όργανο ή νέα πύλη στην αποθήκη.'], ['68f1fa2d46b86e0009bef545', 'Εισαγωγή Εγκατάστασης', 'Δημιουργία νέου αγρού με τα όργανά του.'], ['6877622f4090c0000ad94a01', 'Xάρτης Gateways', 'Φόρμα εγκατάστασης πύλης σε σημείο.'],
+  ['6aed920f0120f0000ca8e92e', 'Διαχείριση Συνδρομών', 'Ανανέωση, παύση και έγγραφα πελάτη.'], ['6aefbb9bef9103000c48fd98', 'Διαχείριση · ERP', 'Πελάτες, προσφορές, απόθεμα, χρεώσεις.'], ['6aa26b23a06e41000b9b32bf', 'Καρτέλα Πελάτη', 'Στοιχεία και πρόσβαση ενός πελάτη.'],
+  ['687e0e6a22fc6f000a7f56f1', 'Δημιουργία Προσφοράς', 'Σύνταξη προσφοράς.'], ['6a988679239762000cdc97b9', 'Εποπτεία Συστήματος', 'Οι σημερινές αναλυτικές καρτέλες.']];
+function $(i){ return document.getElementById(i); }
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]; }); }
+function nf(n, d){ return n == null || !isFinite(n) ? '—' : Number(n).toLocaleString('el-GR', { maximumFractionDigits:d || 0 }); }
+function chip(t, c){ return '<span class="chip ' + (c || '') + '">' + esc(t) + '</span>'; }
+function lnk(k, id, n){ return '<button class="lnk" data-c="' + k + '" data-id="' + esc(id) + '">' + esc(n) + '</button>'; }
+function ago(d){ return d == null ? '' : d < 1 / 24 ? 'μόλις τώρα' : d < 2 ? 'πριν ' + plural(Math.max(1, Math.round(d * 24)), 'ώρα', 'ώρες') : 'πριν ' + Math.round(d) + ' ημέρες'; }
+function last(r){ return r.last ? stamp(r.last) + ' <span class="muted">' + ago((M.now - r.last) / DAY) + '</span>' : 'ποτέ'; }
+function tile(n, t, attr){ return '<button class="tile" ' + attr + '><b>' + n + '</b><span>' + t + '</span></button>'; }
+function chips(key, L){ return L.map(function(x){ return '<button class="chipb" data-set="' + key + '" data-to="' + x[0] + '" aria-pressed="' + (String(U[key]) === String(x[0])) + '">' + esc(x[1]) + (x[2] == null ? '' : ' <b>' + x[2] + '</b>') + '</button>'; }).join(''); }
+function item(i){ return '<div class="it"><div>' + chip(WHO[i.who], WC[i.who]) + '</div><div><p><b>' + esc(i.t) + '</b>' + (i.dev.length && !i.go ? ' <span class="muted">' + i.dev.map(function(d){ var r = M.byName[d]; return r ? lnk('i', r.id, d) : esc(d); }).join(', ') + '</span>' : '') + '</p>' +
+  (i.why ? '<p class="d">' + esc(i.why) + '</p>' : '') + (i.act ? '<p class="d"><b>Τι να γίνει:</b> ' + esc(i.act) + '</p>' : '') + (i.go ? '<p><button class="lnk" data-v="ins" data-ins="' + i.go + '">Δείξε τα όργανα</button></p>' : '') + '</div></div>'; }
+function sevChip(s){ return s === 3 ? chip('Επείγον', 'r') : s === 2 ? chip('Εκκρεμεί', 'o') : chip('Μικρό', ''); }
+function placeHead(p){ var k = { field:'f', gw:'g' }[p.type]; return k ? lnk(k, p.key.slice(2), p.name) : '<button class="lnk" ' + (p.type === 'system' ? 'data-v="sys"' : 'data-noop="1"') + '>' + esc(p.name) + '</button>'; }
+
+function vHome(){
+  var P = M.places, big = P.filter(function(p){ return p.sev > 1; }), vis = P.filter(function(p){ return p.who.visit; }), off = P.filter(function(p){ return p.who.office; }), sy = P.filter(function(p){ return p.who.system; });
+  var decl = M.I.filter(function(r){ return r.f.length; }), al = decl.filter(function(r){ return r.alive; }), G = M.G.filter(function(g){ return g.st !== 'store'; }), gok = G.filter(function(g){ return g.st === 'ok' || g.st === 'heard'; });
+  var calm = M.F.filter(function(f){ return !f.items.some(function(i){ return i.sev > 1; }); }).length;
+  var h = '<div class="tiles">' + tile(vis.length, 'σημεία θέλουν επίσκεψη', 'data-set="who" data-to="visit"') + tile(off.length, 'σημεία θέλουν δουλειά γραφείου', 'data-set="who" data-to="office"') +
+    tile(al.length + ' από ' + decl.length, 'όργανα αγρών έστειλαν το τελευταίο 24ωρο', 'data-v="ins" data-ins="field"') + tile(gok.length + ' από ' + G.length, 'εγκατεστημένες πύλες λειτουργούν', 'data-v="gw"') + tile(calm + ' από ' + M.F.length, 'αγροί χωρίς εκκρεμότητα', 'data-v="fld" data-fld="calm"') + '</div>';
+  h += '<h2>Τι θέλει παρέμβαση</h2><div class="bar">' + chips('who', [['all', 'Όλα', big.length], ['visit', 'Επίσκεψη', vis.length], ['office', 'Γραφείο', off.length], ['system', 'Σύστημα', sy.length]]) +
+    '<button class="chipb" data-tog="small" aria-pressed="' + U.small + '">Και τα μικρά</button><button class="chipb" data-copy="1">Λίστα επισκέψεων για αντιγραφή</button></div>';
+  var L = P.map(function(p){ var it = p.items.filter(function(i){ return (U.who === 'all' || i.who === U.who) && (U.small || i.sev > 1); }); return { p:p, it:it }; }).filter(function(x){ return x.it.length; });
+  h += L.map(function(x){ var p = x.p; return '<section class="place"><div class="ph">' + sevChip(x.it[0].sev) + placeHead(p) + '<span class="muted">' + esc(p.sub) + '</span></div>' + x.it.map(item).join('') + '</section>'; }).join('') || '<div class="empty">Δεν υπάρχει εκκρεμότητα σε αυτή την κατηγορία.</div>';
+  return h;
+}
+function fState(f){ var m = f.items.reduce(function(a, i){ return Math.max(a, i.sev); }, 0); return m; }
+function vFld(){
+  var F = M.F, t = { all:function(){ return true; }, need:function(f){ return fState(f) > 1; }, calm:function(f){ return fState(f) < 2; }, dead:function(f){ return f.ins.length && !f.alive; }, gaps:function(f){ return f.g && f.g.some(function(c){ return gapItem(c)[0] < 3; }); }, end:function(f){ return f.daysLeft != null && f.daysLeft <= WARN_DAYS; } };
+  function n(k){ return F.filter(t[k]).length; }
+  var h = '<div class="bar">' + chips('fld', [['all', 'Όλοι οι αγροί', F.length], ['need', 'Με εκκρεμότητα', n('need')], ['dead', 'Κανένα όργανο δεν στέλνει', n('dead')], ['gaps', 'Λείπει ρύθμιση', n('gaps')], ['end', 'Συνδρομή που λήγει', n('end')], ['calm', 'Χωρίς εκκρεμότητα', n('calm')]]) + '</div>';
+  h += '<div class="tw"><table class="stack"><thead><tr><th>Αγρός</th><th>Πελάτης</th><th>Όργανα που στέλνουν</th><th>Ρύθμιση</th><th>Συμβουλές</th><th>Συνδρομή ως</th><th>Εκκρεμότητα</th></tr></thead><tbody>';
+  h += F.filter(t[U.fld] || t.all).slice().sort(function(a, b){ return a.cust.n.localeCompare(b.cust.n, 'el') || a.n.localeCompare(b.n, 'el'); }).map(function(f){ var g = f.g || [], g1 = g.filter(function(c){ return gapItem(c)[0] < 3; }).length, m = f.items.filter(function(i){ return i.sev > 1; })[0];
+    return '<tr><td>' + lnk('f', f.id, f.n) + '</td><td data-l="Πελάτης">' + lnk('c', f.cust.id, f.cust.n) + '</td><td data-l="Όργανα που στέλνουν">' + (f.ins.length ? f.alive + ' από ' + f.ins.length : 'κανένα δηλωμένο') + '</td><td data-l="Ρύθμιση">' +
+      (f.measuring ? 'μόνο μετρήσεις' : f.g ? (g1 ? 'θέλουν διόρθωση ' + g1 : 'πλήρης') : '—') + '</td><td data-l="Συμβουλές">' + (f.calc === 'now' ? 'υπολογίζονται' : f.calc === 'old' ? 'σταμάτησαν ' + day(f.bMs) : 'όχι') + '</td><td class="nw" data-l="Συνδρομή ως">' + (f.end ? f.end.slice(0, 10).split('-').reverse().join('/') : '—') + '</td><td>' + (m ? sevChip(m.sev) + ' ' + esc(m.t) : chip('Καμία', 'g')) + '</td></tr>'; }).join('');
+  return h + '</tbody></table></div><p class="muted">«Συμβουλές»: αν ο υπολογισμός άρδευσης και ασθενειών έγραψε κάρτα τις 6 ώρες πριν από την πρωινή εικόνα.</p>';
+}
+function vIns(){
+  var T = { field:['Σε αγρό', function(r){ return r.f.length; }], silent:['Δεν στέλνουν', function(r){ return r.k === 'silent'; }], fault:['Με βλάβη', function(r){ return r.k === 'fault'; }], weak:['Χάνουν πακέτα', function(r){ return r.flags.weak; }], orphan:['Χωρίς αγρό, στέλνουν', function(r){ return r.k === 'orphan'; }],
+    store:['Αποθήκη', function(r){ return r.k === 'store'; }], idle:['Σιωπηλά, χωρίς αγρό', function(r){ return r.k === 'idle'; }], notago:['Μόνο στο Actility', function(r){ return r.k === 'notago'; }], stale:['Ετικέτα αποθήκης σε αγρό', function(r){ return r.flags.stale; }], broken:['Δεν γράφουν στο TagoIO', function(r){ return r.flags.broken; }], all:['Όλα', function(){ return true; }] };
+  var L = M.I.filter(T[U.ins][1]), ord = ['silent', 'fault', 'weak', 'orphan', 'ok', 'idle', 'notago', 'store'], ty = {}; L.forEach(function(r){ var k = typeName(r.t); ty[k] = (ty[k] || 0) + 1; });
+  var h = '<div class="bar">' + chips('ins', Object.keys(T).map(function(k){ return [k, T[k][0], M.I.filter(T[k][1]).length]; }).filter(function(x){ return x[2] || x[0] === U.ins; })) + '</div><p class="muted">' + plural(L.length, 'όργανο', 'όργανα') + (L.length ? ': ' + Object.keys(ty).sort(function(a, b){ return ty[b] - ty[a]; }).map(function(k){ return ty[k] + ' ' + esc(k); }).join(' · ') : '') + '</p>';
+  return h + '<div class="tw"><table class="stack"><thead><tr><th>Όργανο</th><th>Είδος</th><th>Κατάσταση</th><th>Τελευταίο πακέτο</th><th>Αγρός</th><th>Μπαταρία</th><th class="num">Απώλεια πακέτων</th></tr></thead><tbody>' +
+    L.slice().sort(function(a, b){ return ord.indexOf(a.k) - ord.indexOf(b.k) || String(a.t).localeCompare(b.t) || a.n.localeCompare(b.n); }).map(function(r){ var k = IK[r.k];
+      return '<tr><td>' + lnk('i', r.id, r.n) + '</td><td>' + esc(typeName(r.t)) + '</td><td>' + chip(k[0], k[1]) + '</td><td class="nw" data-l="Τελευταίο πακέτο">' + last(r) + '</td><td data-l="Αγρός">' + r.f.map(function(x){ return lnk('f', M.F[x].id, M.F[x].n); }).join(', ') + '</td><td data-l="Μπαταρία">' + (r.bat ? esc(r.bat) + (r.low ? ' ' + chip('χαμηλή', 'r') : '') : '') + '</td><td class="num" data-l="Απώλεια πακέτων">' + (r.alive && r.per != null ? nf(100 * r.per) + '%' : '') + '</td></tr>'; }).join('') + '</tbody></table></div>';
+}
+function vGw(){
+  var on = M.G.filter(function(g){ return g.st !== 'store'; }), T = { on:on, bad:on.filter(function(g){ return g.st !== 'ok' && g.st !== 'heard'; }), store:M.G.filter(function(g){ return g.st === 'store'; }) }, L = T[U.gw] || on, ord = ['down', 'quiet', 'ok', 'heard', 'unseen', 'never', 'store'];
+  return '<div class="bar">' + chips('gw', [['on', 'Εγκατεστημένες', on.length], ['bad', 'Θέλουν έλεγχο', T.bad.length], ['store', 'Αποθήκη', T.store.length]]) + '</div><div class="tw"><table class="stack"><thead><tr><th>Πύλη</th><th>Κατάσταση</th><th>Σύνδεση με το Actility</th><th>Τελευταίο πακέτο οργάνου</th><th>Αγροί που την ακούν</th></tr></thead><tbody>' +
+    L.slice().sort(function(a, b){ return ord.indexOf(a.st) - ord.indexOf(b.st) || a.name.localeCompare(b.name, 'el'); }).map(function(g){ var k = GK[g.st], n = g.net, fs = gwFields(g);
+      return '<tr><td>' + lnk('g', g.id, g.name) + '</td><td>' + chip(k[0], k[1]) + '</td><td data-l="Σύνδεση">' + (n ? (n.c === 'CNX' ? 'συνδεδεμένη' : n.c === 'NEVERCNX' ? 'ποτέ' : 'αποσυνδεδεμένη') + (n.s ? ' από ' + stamp(n.s) : '') : 'δεν υπάρχει στη λίστα') + '</td><td class="nw" data-l="Τελευταίο πακέτο">' + (n && n.u ? stamp(n.u) + ' <span class="muted">' + ago((M.now - n.u) / DAY) + '</span>' : g.off ? esc(g.off.split('-').reverse().join('/')) : '—') + '</td><td data-l="Αγροί που την ακούν">' + (fs.length ? fs.map(function(f){ return lnk('f', f.id, f.n); }).join(', ') : '—') + '</td></tr>'; }).join('') + '</tbody></table></div>' + (L.length ? '' : '<div class="empty">Καμία πύλη εδώ.</div>');
+}
+function gwFields(g){ var o = {}; g.ins.forEach(function(r){ r.f.forEach(function(k){ o[k] = 1; }); }); return Object.keys(o).map(function(k){ return M.F[k]; }); }
+function vMap(){ return '<div class="mw"><div id="map"></div>' + (U.mapOn ? '' : '<button class="mv" id="mv"><span>Πάτησε για να μετακινήσεις τον χάρτη</span></button>') + '</div><p class="muted">Κύκλος: αγρός. Τετράγωνο: πύλη. Κόκκινο: επείγον ή εκτός σύνδεσης. Πορτοκαλί: εκκρεμεί. Πράσινο: εντάξει. Γκρι: χωρίς στοιχεία δικτύου. Τα όργανα βρίσκονται στη θέση του αγρού τους. Χωρίς θέση: ' +
+  (M.F.filter(function(f){ return !f.p; }).map(function(f){ return lnk('f', f.id, f.n); }).join(', ') || 'κανένας αγρός') + '.</p>'; }
+function vSys(){
+  var g = M.D.guard, d = g ? g.md : null, f = M.D.fsum || {}, h = '<h2>Πόσο πρόσφατο είναι ό,τι βλέπεις</h2><div class="tw"><table class="stack"><thead><tr><th>Στοιχεία</th><th>Τελευταία ενημέρωση</th><th>Πόσο συχνά</th><th></th></tr></thead><tbody>' +
+    M.stamps.map(function(s){ return '<tr><td><b>' + esc(s.n) + '</b></td><td class="nw">' + (s.t ? stamp(s.t) + ' <span class="muted">' + ago(s.h / 24) + '</span>' : 'καμία') + '</td><td>' + esc(s.every) + '</td><td>' + (s.late ? chip('Δεν ανανεώνεται', 'r') : chip('Κανονικά', 'g')) + '</td></tr>'; }).join('') + '</tbody></table></div>';
+  h += '<h2>Όρια του TagoIO</h2>';
+  if (d && d.used && d.limit) { h += '<div class="tw"><table class="stack"><thead><tr><th>Όριο</th><th class="num">Χρήση</th><th class="num">Πρόβλεψη τέλους μήνα</th><th class="num">Όριο</th><th>Πόσο γεμάτο</th></tr></thead><tbody>' + [['output', 'Αναγνώσεις τον μήνα', d.proj_output], ['input', 'Εγγραφές εισόδου τον μήνα', d.proj_input], ['data_records', 'Αποθηκευμένες εγγραφές', null]].map(function(x){ var u = d.used[x[0]], l = d.limit[x[0]], p = 100 * Math.max(u, x[2] || 0) / l;
+      return '<tr><td><b>' + x[1] + '</b></td><td class="num" data-l="Χρήση">' + nf(u / 1e6, 2) + ' εκατ.</td><td class="num" data-l="Πρόβλεψη τέλους μήνα">' + (x[2] ? nf(x[2] / 1e6, 2) + ' εκατ.' : '—') + '</td><td class="num" data-l="Όριο">' + nf(l / 1e6, 2) + ' εκατ.</td><td><div class="meter ' + (p >= 95 ? 'r' : p >= 85 ? 'o' : '') + '"><i style="width:' + Math.min(100, 100 * u / l) + '%"></i></div><span class="muted">' + nf(100 * u / l) + '% σήμερα' + (x[2] ? ', ' + nf(100 * x[2] / l) + '% στο τέλος του μήνα' : '') + '</span></td></tr>'; }).join('') + '</tbody></table></div>'; }
+  else h += '<div class="empty">Δεν υπάρχει μέτρηση ορίων.</div>';
+  h += '<h2>Ο υπολογισμός συμβουλών</h2><dl><dt>Έκδοση</dt><dd>' + esc(f.kernel || '—') + '</dd><dt>Τελευταίος γύρος</dt><dd>' + stamp(M.D.t.fleet) + (f.ms ? ', διάρκεια ' + nf(f.ms / 1000) + ' δευτερόλεπτα' : '') + '</dd><dt>Αγροί με κάρτα</dt><dd>' + (f.total ? f.computed + ' από ' + f.total + ' εγγραφές. Οι σταθμοί «μόνο μετρήσεις» δεν βγάζουν κάρτα.' : '—') + '</dd><dt>Σφάλματα</dt><dd>' + ((f.errors || []).length ? esc(f.errors.join(', ')) : 'κανένα') + '</dd></dl>';
+  var top = M.I.filter(function(r){ return r.perDay; }).sort(function(a, b){ return b.perDay - a.perDay; }).slice(0, 10);
+  return h + '<h2>Τα 10 όργανα με τις περισσότερες εγγραφές</h2><div class="tw"><table class="stack"><thead><tr><th>Όργανο</th><th>Είδος</th><th class="num">Εγγραφές την ημέρα</th><th class="num">Αποθηκευμένες</th></tr></thead><tbody>' + top.map(function(r){ return '<tr><td>' + lnk('i', r.id, r.n) + '</td><td>' + esc(typeName(r.t)) + '</td><td class="num" data-l="Εγγραφές την ημέρα">' + nf(r.perDay) + '</td><td class="num" data-l="Αποθηκευμένες">' + nf(r.s) + '</td></tr>'; }).join('') + '</tbody></table></div>';
+}
+function vAct(){ return '<h2>Σελίδες όπου γίνονται αλλαγές</h2><p class="muted">Το Κέντρο Διαχείρισης μόνο δείχνει. Για καταχωρήσεις και αλλαγές ανοίγει η αντίστοιχη σελίδα. Αν ο σύνδεσμος δεν ανοίξει, θα τη βρεις με το ίδιο όνομα στο μενού «Διαχείριση».</p><div class="act">' + PAGES.map(function(p){ return '<button data-dash="' + p[0] + '"><b>' + esc(p[1]) + '</b><span>' + esc(p[2]) + '</span></button>'; }).join('') + '</div>'; }
+
+/* ── μία κάρτα για κάθε πράγμα ── */
+function posRow(p){ return '<dt>Θέση</dt><dd>' + (p ? p.y.toFixed(5) + ', ' + p.x.toFixed(5) + ' <button class="lnk" data-onmap="' + p.y + ',' + p.x + '">στον χάρτη</button> · <button class="lnk" data-url="https://www.google.com/maps/dir/?api=1&amp;destination=' + p.y + ',' + p.x + '">οδηγίες</button>' : 'δεν έχει δηλωθεί') + '</dd>'; }
+function insLine(r){ var k = IK[r.k]; return '<div class="li">' + lnk('i', r.id, r.n) + chip(k[0], k[1]) + '<span class="muted">' + esc(typeName(r.t)) + ' · τελευταίο πακέτο ' + last(r) + '</span></div>'; }
+function itemsH(L){ return L.length ? '<h3>Εκκρεμότητες</h3>' + L.slice().sort(function(a, b){ return b.sev - a.sev; }).map(item).join('') : '<h3>Εκκρεμότητες</h3><p class="muted">Καμία.</p>'; }
+function gwLine(x){ var g = M.gwBy[x[0]]; return (g ? lnk('g', g.id, g.name) : esc(x[0])) + (x[1] != null ? ' <span class="muted">' + ago(x[1] / 24) + '</span>' : ''); }
+function cardH(c){
+  var x, h;
+  if (c.k === 'i') { x = M.byId[c.id]; if (!x) return null; var k = IK[x.k], f = x.f.map(function(i){ return M.F[i]; });
+    return { t:x.n, s:typeName(x.t), b:'<p>' + chip(k[0], k[1]) + ' ' + esc(k[2]) + '</p>' + itemsH(x.tasks.concat(M.places.reduce(function(a, p){ return a.concat(p.items.filter(function(i){ return i.dev.indexOf(x.n) >= 0 && x.tasks.indexOf(i) < 0 && a.indexOf(i) < 0; })); }, []))) +
+      '<h3>Στοιχεία</h3><dl><dt>Αγρός</dt><dd>' + (f.map(function(q){ return lnk('f', q.id, q.n); }).join(', ') || 'κανένας') + '</dd><dt>Πελάτης</dt><dd>' + (f.map(function(q){ return q.cust; }).filter(function(q, i, a){ return a.indexOf(q) === i; }).map(function(q){ return lnk('c', q.id, q.n); }).join(', ') || '—') + '</dd>' + (f[0] ? posRow(f[0].p) : '') +
+      '<dt>Τελευταίο πακέτο</dt><dd>' + last(x) + ' <span class="muted">(' + (x.src === 'TagoIO' ? 'από τις εγγραφές του TagoIO' : 'από το Actility') + ')</span></dd><dt>Πακέτα το 24ωρο</dt><dd>' + (x.pk == null ? '—' : nf(x.pk)) + (x.alive && x.per != null ? ', απώλεια ' + nf(100 * x.per) + '%' : '') + '</dd><dt>Μπαταρία</dt><dd>' + esc(x.bat || (x.act && x.act.b === 0 ? 'εξωτερική τροφοδοσία' : '—')) + '</dd><dt>Πύλες που το ακούν</dt><dd>' + (x.gs.map(gwLine).join('<br>') || '—') +
+      '</dd><dt>Εγγραφές στο TagoIO</dt><dd>' + (x.tago ? nf(x.perDay) + ' την ημέρα, ' + nf(x.s) + ' αποθηκευμένες' : 'δεν υπάρχει στο TagoIO') + '</dd>' + (x.eui ? '<dt>DevEUI</dt><dd>' + esc(x.eui) + '</dd>' : '') + (x.note ? '<dt>Σχόλιο</dt><dd>' + esc(x.note) + '</dd>' : '') + '</dl>' }; }
+  if (c.k === 'f') { x = M.F.filter(function(q){ return q.id === c.id; })[0]; if (!x) return null; var g = (x.g || []).slice().sort(function(a, b){ return gapItem(a)[0] - gapItem(b)[0]; });
+    h = itemsH(x.items) + '<h3>Στοιχεία</h3><dl><dt>Πελάτης</dt><dd>' + lnk('c', x.cust.id, x.cust.n) + '</dd><dt>Καλλιέργεια</dt><dd>' + esc((x.cr || (x.measuring ? 'μόνο μετρήσεις' : '—')).replace(/,/g, ', ')) + '</dd>' + posRow(x.p) + '<dt>Συμβουλές</dt><dd>' + (x.calc === 'now' ? 'υπολογίζονται κάθε ώρα' : x.calc === 'old' ? 'σταμάτησαν ' + day(x.bMs) : 'δεν υπολογίζονται') + '</dd><dt>Συνδρομή ως</dt><dd>' + (x.end ? esc(x.end.slice(0, 10).split('-').reverse().join('/')) + (x.daysLeft != null ? ' (' + (x.daysLeft < 0 ? 'έχει λήξει' : 'σε ' + plural(x.daysLeft, 'ημέρα', 'ημέρες')) + ')' : '') : '—') + '</dd></dl>' + (x.dash ? '<p><button class="ib" data-dash="' + esc(x.dash) + '">Άνοιγμα του ταμπλό του αγρού</button></p>' : '');
+    h += '<h3>Όργανα (' + x.alive + ' από ' + x.ins.length + ' στέλνουν)</h3>' + (x.ins.map(insLine).join('') || '<p class="muted">Κανένα δηλωμένο.</p>');
+    if (g.length) h += '<h3>Τι λείπει από τη ρύθμιση</h3>' + g.map(function(c){ var q = gapItem(c); return '<div class="li">' + chip(q[1], q[0] === 1 ? 'r' : q[0] === 2 ? 'o' : '') + '<span class="muted">Σήμερα: ' + esc(q[2]) + '<br>Τι χρειάζεται: ' + esc(q[3]) + '</span></div>'; }).join('');
+    return { t:x.n, s:'αγρός', b:h }; }
+  if (c.k === 'g') { x = M.gwBy[c.id]; if (!x) return null; var n = x.net, gk = GK[x.st], fs = gwFields(x);
+    return { t:x.name, s:'πύλη' + (x.netName && x.netName !== x.name ? ' · στο Actility: ' + x.netName : ''), b:'<p>' + chip(gk[0], gk[1]) + '</p>' + itemsH(x.items) + '<h3>Στοιχεία</h3><dl><dt>Σύνδεση</dt><dd>' + (n ? (n.c === 'CNX' ? 'συνδεδεμένη' : n.c === 'NEVERCNX' ? 'δεν συνδέθηκε ποτέ' : 'αποσυνδεδεμένη') + (n.s ? ' από ' + stamp(n.s) : '') : 'δεν υπάρχει στη λίστα του Actility') + '</dd><dt>Τελευταίο πακέτο</dt><dd>' + (n && n.u ? stamp(n.u) : x.off ? esc(x.off.split('-').reverse().join('/')) : '—') + '</dd><dt>Συναγερμοί Actility</dt><dd>' + (n ? n.a || 0 : '—') + '</dd><dt>Κωδικός δικτύου</dt><dd>' + esc(x.code || '—') + '</dd>' + posRow(x.p) + '</dl><h3>Αγροί που την ακούν</h3>' +
+      (fs.map(function(f){ return '<div class="li">' + lnk('f', f.id, f.n) + (x.p && f.p ? '<span class="muted">' + nf(distKm(x.p, f.p), 1) + ' χλμ.</span>' : '') + '</div>'; }).join('') || '<p class="muted">Κανένας αυτή τη στιγμή.</p>') + (x.ins.length ? '<h3>Όργανα που ακούει</h3>' + x.ins.map(insLine).join('') : '') }; }
+  if (c.k === 'c') { x = M.C.filter(function(q){ return q.id === c.id; })[0]; if (!x) return null; var ins = {}; x.f.forEach(function(f){ f.ins.forEach(function(r){ ins[r.id] = r; }); }); ins = Object.keys(ins).map(function(q){ return ins[q]; });
+    return { t:x.n, s:'πελάτης', b:'<dl><dt>Τηλέφωνο</dt><dd>' + (x.tel ? '<a href="tel:' + esc(String(x.tel).replace(/[^+\d]/g, '')) + '">' + esc(x.tel) + '</a>' : '—') + '</dd><dt>Email</dt><dd>' + esc(x.mail || '—') + '</dd><dt>Όργανα</dt><dd>' + ins.filter(function(r){ return r.alive; }).length + ' από ' + ins.length + ' στέλνουν</dd></dl><h3>Αγροί</h3>' +
+      (x.f.map(function(f){ var m = f.items.filter(function(i){ return i.sev > 1; }).sort(function(a, b){ return b.sev - a.sev; }); return '<div class="li">' + lnk('f', f.id, f.n) + (m.length ? sevChip(m[0].sev) : chip('Εντάξει', 'g')) + '<span class="muted">' + f.alive + ' από ' + f.ins.length + ' όργανα στέλνουν' + (f.end ? ' · συνδρομή ως ' + esc(f.end.slice(0, 10).split('-').reverse().join('/')) : '') + (m.length ? '<br>' + m.map(function(i){ return esc(i.t); }).join('<br>') : '') + '</span></div>'; }).join('') || '<p class="muted">Κανένας αγρός.</p>') }; }
+  return null;
+}
+function drawCard(){ var c = U.c && (U.c.k === 'txt' ? { t:'Λίστα επισκέψεων', s:'έτοιμη για αντιγραφή', b:'<p><button class="ib" data-docopy="1">Αντιγραφή</button> <span id="cpd" class="muted"></span></p><textarea id="cpt" readonly>' + esc(visitText(M)) + '</textarea>' } : cardH(U.c)), el = $('card');
+  $('veil').hidden = el.hidden = !c; if (!c) { U.c = null; return; } var y = el.scrollTop;
+  el.innerHTML = '<div class="ch">' + (U.stack.length ? '<button class="ib" data-back="1" aria-label="Πίσω">←</button>' : '') + '<h2>' + esc(c.t) + '<small>' + esc(c.s) + '</small></h2><button class="ib" data-close="1" aria-label="Κλείσιμο">✕</button></div>' + c.b; el.scrollTop = y; }
+function openCard(c){ if (U.c && !(U.c.k === c.k && U.c.id === c.id)) U.stack.push(U.c); U.c = c; drawCard(); $('card').scrollTop = 0; $('card').focus(); }
+function closeCard(){ U.c = null; U.stack = []; drawCard(); }
+
+function drawMap(){
+  if (!window.L) { $('map').innerHTML = '<div class="empty">Ο χάρτης δεν φόρτωσε. Χρειάζεται σύνδεση με το διαδίκτυο.</div>'; return; }
+  var keep = MAP && { c:MAP.getCenter(), z:MAP.getZoom() }; if (MAP) { MAP.remove(); MAP = null; }
+  MAP = L.map('map', { scrollWheelZoom:U.mapOn, dragging:U.mapOn, touchZoom:U.mapOn });
+  var osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom:19, attribution:'© OpenStreetMap' }).addTo(MAP), sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom:19, attribution:'© Esri' });
+  L.control.layers({ 'Χάρτης':osm, 'Δορυφόρος':sat }).addTo(MAP); var B = [], seen = {};
+  function pin(p, cls, txt, name, k, id, z){ var key = p.y.toFixed(4) + p.x.toFixed(4), n = seen[key] = (seen[key] || 0) + 1, q = n > 1 ? [p.y + 0.0004 * Math.cos(n), p.x + 0.0005 * Math.sin(n)] : [p.y, p.x];
+    L.marker(q, { zIndexOffset:z, title:name, alt:name, icon:L.divIcon({ className:'', html:'<div class="pin ' + cls + '">' + txt + '</div>', iconSize:[26, 26], iconAnchor:[13, 13] }) }).addTo(MAP).bindTooltip(esc(name)).on('click', function(){ openCard({ k:k, id:id }); }); B.push([p.y, p.x]); }
+  M.G.forEach(function(g){ if (!g.p || g.st === 'store') return; pin(g.p, 'sq ' + ({ ok:'g', heard:'g', quiet:'o', down:'r' }[g.st] || 'n'), 'Π', g.name, 'g', g.id, g.st === 'down' ? 900 : 0); });
+  M.F.forEach(function(f){ if (!f.p) return; var s = fState(f); pin(f.p, s === 3 ? 'r' : s === 2 ? 'o' : 'g', f.alive, f.n, 'f', f.id, s * 1000); });
+  if (U.at) { MAP.setView(U.at, 15); U.at = null; } else if (keep) MAP.setView(keep.c, keep.z); else if (B.length) MAP.fitBounds(B, { padding:[30, 30] }); else MAP.setView([35.2, 25], 8);
+}
+function render(){
+  if (!M) return; var ae = document.activeElement, y = window.scrollY, late = M.stamps.filter(function(s){ return s.late; });
+  $('nav').innerHTML = VIEWS.map(function(v){ return '<button data-v="' + v[0] + '" aria-current="' + (U.v === v[0]) + '">' + v[1] + '</button>'; }).join('');
+  var top = Math.max.apply(null, M.stamps.map(function(s){ return s.t; })); $('fresh').className = 'fresh' + (late.length ? ' bad' : '');
+  $('fresh').textContent = late.length ? 'Δεν ανανεώνονται: ' + late.map(function(s){ return s.n; }).join(', ') : 'Όλες οι πηγές ενημερωμένες, τελευταία στις ' + stamp(top);
+  $('out').innerHTML = { home:vHome, fld:vFld, ins:vIns, gw:vGw, map:vMap, sys:vSys, act:vAct }[U.v](); if (U.v === 'map') drawMap(); else if (MAP) { MAP = null; }
+  if (U.c) drawCard(); window.scrollTo(0, y); if (ae && ae.id === 'q') ae.focus();
+}
+function suggest(){ var q = $('q').value, L = M && q.trim() ? search(M, q) : [], el = $('sug'); el.hidden = !q.trim(); el.innerHTML = L.slice(0, 30).map(function(x){ return '<button data-c="' + x.k + '" data-id="' + esc(x.id) + '">' + esc(x.n) + '<small>' + esc(x.s) + '</small></button>'; }).join('') + (L.length > 30 ? '<button data-noop="1"><small>και ' + (L.length - 30) + ' ακόμη: γράψε περισσότερα γράμματα</small></button>' : '') || '<button data-noop="1">Δεν βρέθηκε τίποτα</button>'; }
+function dashUrl(id){ var o = ''; try { o = new URL(document.referrer).origin; } catch (_e) {} if (!o || /^https:\/\/api\./.test(o)) o = 'https://admin.tago.io'; return o + (/\/\/admin\./.test(o) ? '/dashboards/' : '/dashboards/info/') + id; }
+function go(u){ if (window.TagoIO && window.TagoIO.openLink) window.TagoIO.openLink(u); else window.open(u, '_blank', 'noopener'); }
+document.addEventListener('click', function(e){
+  if (!M) return; var b = e.target.closest('button'); if (e.target.id === 'veil') return closeCard(); if (!e.target.closest('.find')) $('sug').hidden = true; if (!b) return; var d = b.dataset;
+  if (b.id === 'mv') { U.mapOn = true; b.remove(); MAP.scrollWheelZoom.enable(); MAP.dragging.enable(); MAP.touchZoom.enable(); return; }
+  if (d.close) return closeCard(); if (d.back) { U.c = U.stack.pop(); return drawCard(); } if (d.dash) return go(dashUrl(d.dash)); if (d.url) return go(d.url);
+  if (d.onmap) { U.at = d.onmap.split(',').map(Number); U.v = 'map'; closeCard(); render(); window.scrollTo(0, 0); return; }
+  if (d.copy) return openCard({ k:'txt', id:'v' });
+  if (d.docopy) { var t = $('cpt'); t.select(); var ok = false; try { ok = document.execCommand('copy'); } catch (_e) {} $('cpd').textContent = ok ? 'Αντιγράφηκε.' : 'Επίλεξε το κείμενο και αντίγραψέ το.'; return; }
+  if (d.c) { $('sug').hidden = true; return openCard({ k:d.c, id:d.id }); }
+  if (d.tog) { U[d.tog] = !U[d.tog]; return render(); }
+  if (d.set) { U[d.set] = d.to; return render(); }
+  if (d.v) { U.v = d.v; if (d.ins) U.ins = d.ins; if (d.fld) U.fld = d.fld; closeCard(); render(); window.scrollTo(0, 0); }
+});
+$('q').addEventListener('input', suggest); $('q').addEventListener('focus', suggest);
+document.addEventListener('keydown', function(e){ if (e.key === 'Escape') { if (!$('sug').hidden) $('sug').hidden = true; else closeCard(); } });
+function flatten(d){ var r = []; if (Array.isArray(d)) d.forEach(function(x){ if (x && Array.isArray(x.result)) r = r.concat(x.result); else if (x && x.variable) r.push(x); }); return r; }
+function feed(rows){ take(S, rows); M = model(collect(S), window.CC_NOW || Date.now()); if (M) render(); else $('out').innerHTML = '<div class="empty">Δεν έχει έρθει ακόμη η ημερήσια εικόνα των οργάνων.</div>'; }
+if (window.CC_MOCK) feed(window.CC_MOCK);
+else if (window.TagoIO && window.TagoIO.ready) {
+  window.TagoIO.onStart(function(w){ if (w && Array.isArray(w.data)) { var r = flatten(w.data); if (r.length) feed(r); } });
+  window.TagoIO.onRealtime(function(d){ var r = flatten(d); if (r.length) feed(r); });
+  window.TagoIO.ready();
+  setInterval(function(){ if (M && U.v !== 'map') feed([]); }, 5 * 60000);
+}
+</script>
+</body>
+</html>
