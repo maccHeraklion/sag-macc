@@ -57,7 +57,7 @@ async function run(core) {
   const f = []; const ok = (c, m) => { if (!c) f.push(m); };
   try {
     const K = load(core, COMMON + ", _sagDormantNow, _sagDormancyText, _SAG_DORMANCY_WINDOWS, _sagAlertEpisode, _SAG_T_DORM, _SAG_T_WLOG, _SAG_T_COLD, IRRIGATION_STATE_KEYS");
-    ok(K.SAG_KERNEL_VERSION === "v50.207 · 2026-12-25", "Ε έκδοση (" + K.SAG_KERNEL_VERSION + ")");
+    ok(K.SAG_KERNEL_VERSION === "v50.208 · 2026-12-26", "Ε έκδοση (" + K.SAG_KERNEL_VERSION + ")");
     // ── Α1 · παράθυρα ──
     const W = K._SAG_DORMANCY_WINDOWS;
     ok(Object.keys(W).length === 17 && Object.keys(W).every((k) => { const [a, b] = k.split("/"); return K.CROP_PROFILE[a] && K.CROP_PROFILE[a][b]; }), "Α1 κάθε παράθυρο αντιστοιχεί σε υπαρκτή καλλιέργεια (17)");
@@ -189,7 +189,7 @@ const MUT = [
   ["m19 όργανο χωρίς μνήμη", "const _killsNew = _sagAlertEpisode(_aState, 'fk', 'fault', _kills, _dayNowA);", "const _killsNew = _kills;"],
   ["m20 όργανο: ξανά όλα στο κείμενο", "'Όργανο εκτός λειτουργίας: ' + _killsNew.join(', ')", "'Όργανο εκτός λειτουργίας: ' + _kills.join(', ')"],
   ["m21 κοινή μνήμη κινδύνου/οργάνου", "_sagAlertEpisode(_aState, 'fk', 'fault', _kills, _dayNowA)", "_sagAlertEpisode(_aState, 'rk', 'fault', _kills, _dayNowA)"],
-  ["m22 έκδοση", "'v50.207 · 2026-12-25'", "'v50.197 · 2026-12-10'"],
+  ["m22 έκδοση", "'v50.208 · 2026-12-26'", "'v50.197 · 2026-12-10'"],
 ];
 let killed = 0;
 for (const [name, a, b] of MUT) {

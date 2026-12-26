@@ -28,6 +28,9 @@
 //            sb = εγγραφή με subscriptionSandbox=yes χωρίς isField=yes, ca = ημέρα δημιουργίας.
 //   Αγρός πλέον = isField=yes Ή subscriptionSandbox=yes, όπως στη Διαχείριση (πριν μετρούσε 56 αντί για 58).
 //   Κόστος: +1 ανάγνωση ανά αγρό την ημέρα (τελευταίο field_bundle).
+// T-SETUPGAPS-01 (26/12/2026) — καρτέλα «Τι λείπει από κάθε αγρό» (μόνο γραφείο):
+//   αγρός:   g = λίστα κωδικών για ό,τι λείπει ή είναι λάθος στη ρύθμιση, pp = 1 όταν ο αγρός είναι «μόνο μετρήσεις».
+//   Από τις ετικέτες που διαβάζονται ήδη: καμία νέα ανάγνωση. Οι κανόνες ακολουθούν τον πυρήνα (setupgaps_check.mjs).
 // Ασφάλεια: αν η τελευταία ομάδα είναι νεότερη από MIN_GAP_H ώρες δεν ξαναγράφει (εκτός scope {"force":true}).
 
 "use strict";
@@ -37,7 +40,7 @@ const OVERSEER = "6a98855ca06e41000bfae024";   // «SAG Εποπτεία»
 const MIN_GAP_H = 20;
 const MAX_CHUNK_BYTES = 3500;                  // όπως το warehouse (~4 KB metadata ανά εγγραφή)
 const CONCURRENCY = 4;
-const VER = "T-CONSUMPTION-02";
+const VER = "T-CONSUMPTION-03";
 const ACTILITY_NET = "5ede22a7427104001c248b08";   // LoRaWAN Actility
 const BUNDLE_LOOKBACK_D = 60;
 
@@ -73,6 +76,66 @@ function cropsOf(f) {
 }
 const tagOf = (d, k) => { for (const t of (d && d.tags) || []) if (t && t.key === k && String(t.value || "").trim()) return String(t.value).trim(); return ""; };
 const num = (v) => { if (typeof v === "number") return v; if (Array.isArray(v) && v.length) return num(v[0].value != null ? v[0].value : v[0]); if (v && typeof v === "object" && v.value != null) return Number(v.value); const x = Number(v); return Number.isFinite(x) ? x : null; };
+
+// ---------- T-SETUPGAPS-01 · τι λείπει από τη ρύθμιση ενός αγρού (αμιγές· καμία ανάγνωση) ----------
+// Ποια ημερομηνία ανοίγει την καλλιεργητική περίοδο: ΠΙΣΤΟ ΑΝΤΙΓΡΑΦΟ των πινάκων του πυρήνα· ο ελεγκτής τα συγκρίνει.
+const OPENER = { cerealCrops: "germination", vegetableCrops: "transplantation", vineCrops: "transplantation", olive: "dormant", stoneFruits: "dormancy", nutCrops: "dormancy",
+  pomeFruits: "flowering", citrusFruits: "flowering", subTropicalFruits: "flowering", industrialCrops: "flowering", specialtyMediterranean: "flowering", ornamentalCrops: "flowering" };
+const OPENER_CROP = { "vegetableCrops/garlic": "germination", "vegetableCrops/faba_bean": "germination" };
+const ANNUAL = ["vegetableCrops", "cerealCrops"];
+const COVERED_YES = ["true", "ναι", "θερμοκήπιο", "θερμοκηπιο", "greenhouse", "1"];
+const PURPOSES = ["agronomy", "weather", "automation", "monitoring"];
+function setupGaps(d, nowMs) {
+  const g = [], add = (c) => { if (!g.includes(c)) g.push(c); };
+  const blank = (v) => v === undefined || v === null || String(v).trim() === "" || ["null", "undefined"].includes(String(v).trim());
+  const pos = (v) => !blank(v) && Number(v) > 0;
+  const raw = tagOf(d, "field_purpose").toLowerCase(), purpose = PURPOSES.includes(raw) ? raw : "agronomy";
+  if (purpose === "weather" || purpose === "monitoring") return { measuring: true, g };
+  if (!raw) add("purpose");
+  let c = null; const ct = tagOf(d, "configuration");
+  if (ct) { try { c = JSON.parse(ct); } catch (_) { c = null; } }
+  if (!c || typeof c !== "object" || Array.isArray(c)) { add("noconf"); return { measuring: false, g }; }
+  const okCrop = (x) => x && !blank(x.cultivation_type_general) && !blank(x.cultivation_type);
+  const list = Array.isArray(c.crops) && c.crops.length ? c.crops.filter(okCrop) : (okCrop(c) ? [c] : []);
+  if (!list.length) add("nocrop");
+  const coir = c.soil_type === "coir" || c.soil_texture_class === "coir";   // υπόστρωμα: ο πυρήνας δεν δίνει λίτρα
+  if (!coir) {
+    if (!pos(c.area)) add("area");
+    if (blank(c.irrigation_system)) add("sys");
+    if (blank(c.water_quality)) add("water");
+    if (blank(c.soil_type) && blank(c.soil_texture_class)) add("soil");
+    const fw = pos(c.irrig_fw_fraction) || pos(c.drip_fw_fraction);
+    const eff = (x, k) => (pos(x && x[k]) || pos(c[k]));
+    const geom = (list.length ? list : [null]).every((x) => eff(x, "irrig_emitter_spacing_m") && eff(x, "irrig_row_spacing_m"));
+    if (c.irrigation_system === "dripIrrigation" && !fw && !geom) add("emit");
+    if (!blank(c.irrigation_system) && !pos(c.irrig_application_rate_mm_h)) add("rate");
+    if (list.length > 1 && list.some((x) => !pos(x.area_m2))) add("cropareas");
+    const ec = Number(c.water_ecw_dsm); if (blank(c.water_ecw_dsm) || !(ec >= 0.05 && ec <= 15)) add("ecw");
+    if (!pos(c.total_plants) && !list.some((x) => pos(x.plants))) add("plants");
+    const sh = c.sensorShallow_depth_cm, dp = c.sensor_deep_depth_cm;
+    if (Number(c.soil_depth_count) === 1) { if (!pos(sh) && !pos(dp)) add("depth"); }
+    else { if (!pos(sh) || !pos(dp)) add("depth"); else if (Number(sh) >= Number(dp)) add("depthorder"); }
+  }
+  // Ημερομηνία: ίδια ανάγνωση με τον πυρήνα (_sagSeasonKey), δηλαδή μόνο η μία που ανοίγει την περίοδο της καλλιέργειας.
+  for (const x of list) {
+    const gen = String(x.cultivation_type_general), key = OPENER_CROP[gen + "/" + x.cultivation_type] || OPENER[gen]; if (!key) continue;
+    const p = x.periods && x.periods[key], st = p && typeof p === "object" ? p.start : null, annual = ANNUAL.includes(gen);
+    if (blank(st)) { add(annual ? "date" : "dateperennial"); continue; }
+    const m = String(st).trim().match(/^(\d{4})-(\d{2})-(\d{2})/), t = m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) : NaN;
+    const real = m && Number.isFinite(t) && new Date(t).getUTCMonth() === +m[2] - 1 && new Date(t).getUTCDate() === +m[3];
+    if (!real || t > nowMs + 370 * 864e5) add("baddate"); else if (annual && nowMs - t > 400 * 864e5) add("olddate");
+  }
+  // Κάλυψη: η ετικέτα υπερισχύει της φόρμας, όπως στον πυρήνα.
+  const covTag = tagOf(d, "covered_cultivation"), cv = covTag || c.covered_cultivation;
+  if (blank(cv)) add("cover"); else if (COVERED_YES.includes(String(cv).trim().toLowerCase()) && !pos(c.cover_transmissivity)) add("trans");
+  // Θέση: λείπει, ή η ετικέτα της δημιουργίας απέχει από τη θέση της φόρμας.
+  const la = blank(c.latitude) ? NaN : Number(c.latitude), lo = blank(c.longitude) ? NaN : Number(c.longitude);
+  if (!Number.isFinite(la) || !Number.isFinite(lo)) add("position");
+  else { const cm = tagOf(d, "coordinates").match(/^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/);
+    if (cm) { const dy = (Number(cm[1]) - la) * 111.2, dx = (Number(cm[2]) - lo) * 111.2 * Math.cos(la * Math.PI / 180); if (Math.sqrt(dx * dx + dy * dy) > 2) add("posdiff"); } }
+  if (blank(c.elevation)) add("elev");
+  return { measuring: false, g };
+}
 
 // Αμιγής συνάρτηση (για δοκιμή): κόβει λίστα σε κομμάτια ≤ maxBytes JSON.
 function chunkBySize(list, maxBytes) {
@@ -112,6 +175,7 @@ async function main() {
     if (pu) fo.pu = pu.slice(0, 16); if (cr) fo.cr = cr; if (sa) fo.sa = sa.slice(0, 4); if (se) fo.se = se.slice(0, 10);
     if (f.created_at) fo.ca = String(f.created_at).slice(0, 10);
     if (!(f.tags || []).some((t) => t && t.key === "isField" && String(t.value).trim() === "yes")) fo.sb = 1;
+    if (!fo.sb && fo.p !== "hotel_volta") { try { const q = setupGaps(f, t0); if (q.measuring) fo.pp = 1; else fo.g = q.g; } catch (_) { fo.ge = 1; } }   // T-SETUPGAPS-01
     fields.push(fo);
     const raw = tagOf(f, "devices"); if (!raw) continue;
     let map; try { map = JSON.parse(raw); } catch (_) { badJson++; continue; }
@@ -179,7 +243,7 @@ async function main() {
   console.log(`ΓΡΑΦΤΗΚΕ|group=${group}|κομμάτια=${parts}|συσκευές=${totals.devices}|αγροί=${totals.fields}|με συμβουλές=${fields.filter((f) => f.b).length}|σφάλματα bundle=${bundleErr}|είσοδος24=${totals.in24}|μέσος7=${totals.in7avg}|αποθήκευση=${totals.stored}|σφάλματα=${errs}|χαλασμένο JSON=${badJson}|ms=${Date.now() - t0}`);
 }
 
-if (typeof module !== "undefined" && module.exports) module.exports = { chunkBySize, num, isFieldDev, eui8, cropsOf };
+if (typeof module !== "undefined" && module.exports) module.exports = { chunkBySize, num, isFieldDev, eui8, cropsOf, setupGaps, OPENER, OPENER_CROP, COVERED_YES, PURPOSES };
 if (typeof process !== "undefined" && process.env && process.env.T_ANALYSIS_TOKEN) {
   main().catch((e) => console.log("ΣΦΑΛΜΑ|" + ((e && e.message) || e)))
     .finally(() => console.log("[T-READMETER] αναγνώσεις: " + _RM.recs + " εγγραφές σε " + (_RM.calls - _RM.agg) + " κλήσεις · συναθροίσεις " + _RM.agg + " (" + _RM.aggRows + " γραμμές)"));
